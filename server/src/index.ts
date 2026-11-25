@@ -67,7 +67,16 @@ async function bootstrap() {
 
     // Health check
     server.get('/api/health', async (req, reply) => {
-      return { status: 'ok' };
+      // checa o banco; nunca devolve detalhe do erro
+      try {
+        const { supabase } = await import('./lib/supabase');
+        const { error } = await supabase.from('tenants').select('id').limit(1);
+        if (error) throw error;
+        return { status: 'ok', db: 'ok' };
+      } catch (err) {
+        server.log.error({ err }, 'health: banco indisponível');
+        return reply.status(503).send({ status: 'degraded', db: 'down' });
+      }
     });
 
     await server.listen({ port: Number(process.env.PORT) || 3001, host: '0.0.0.0' });

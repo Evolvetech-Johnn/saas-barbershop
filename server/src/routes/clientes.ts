@@ -1,10 +1,10 @@
 import { sendError } from '../lib/httpError';
 import { ClienteService } from '../services/clienteService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireDesk, requireStaff } from '../middlewares/authMiddleware';
 
 const clientesRoutes = async (fastify: any, opts: any) => {
   // Get all clientes by tenant
-  fastify.get('/clientes', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/clientes', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
       const clientes = await ClienteService.getAll(request.tenantId);
       return reply.send(clientes);
@@ -14,7 +14,7 @@ const clientesRoutes = async (fastify: any, opts: any) => {
   });
 
   // Get cliente by ID
-  fastify.get('/clientes/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/clientes/:id', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
       const cliente = await ClienteService.getById(request.tenantId, request.params.id);
       if (!cliente) {
@@ -27,7 +27,7 @@ const clientesRoutes = async (fastify: any, opts: any) => {
   });
 
   // Create new cliente
-  fastify.post('/clientes', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/clientes', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
       const novoCliente = await ClienteService.create({ ...request.body, tenantId: request.tenantId });
       return reply.status(201).send(novoCliente);
@@ -37,7 +37,7 @@ const clientesRoutes = async (fastify: any, opts: any) => {
   });
 
   // Update cliente
-  fastify.put('/clientes/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.put('/clientes/:id', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
       const atualizado = await ClienteService.update(request.tenantId, request.params.id, request.body);
       if (!atualizado) {
@@ -50,7 +50,7 @@ const clientesRoutes = async (fastify: any, opts: any) => {
   });
 
   // Delete cliente
-  fastify.delete('/clientes/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.delete('/clientes/:id', { preHandler: requireDesk }, async (request: any, reply: any) => {
     try {
       const deletado = await ClienteService.softDelete(request.tenantId, request.params.id);
       if (!deletado) {

@@ -1,9 +1,9 @@
 import { sendError } from '../lib/httpError';
 import { supabase } from '../lib/supabase';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAdmin } from '../middlewares/authMiddleware';
 
 const relatoriosRoutes = async (fastify: any, opts: any) => {
-  fastify.get('/relatorios', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/relatorios', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const tenantId = request.tenantId;
 
@@ -17,6 +17,7 @@ const relatoriosRoutes = async (fastify: any, opts: any) => {
         .select('*, itens:comanda_itens(*)')
         .eq('tenant_id', tenantId)
         .is('deleted_at', null)
+        .is('estornada_em', null)
         .gte('data_hora', firstDayOfCurrentMonth.toISOString())
         .lte('data_hora', lastDayOfCurrentMonth.toISOString());
       if (comandasMesErr) throw new Error(comandasMesErr.message);
@@ -61,6 +62,7 @@ const relatoriosRoutes = async (fastify: any, opts: any) => {
           .select('total')
           .eq('tenant_id', tenantId)
           .is('deleted_at', null)
+        .is('estornada_em', null)
           .gte('data_hora', date.toISOString())
           .lt('data_hora', nextMonth.toISOString());
         if (cErr) throw new Error(cErr.message);

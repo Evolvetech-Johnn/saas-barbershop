@@ -50,7 +50,7 @@ describe('arquitetura do backend', () => {
       let m: RegExpExecArray | null;
       while ((m = re.exec(src))) {
         const key = `${path.basename(file)} ${m[1].toUpperCase()} ${m[2]}`;
-        const protectedRoute = /preHandler:\s*(requireAuth|requireAdmin|requirePlatformAdmin)/.test(m[3]);
+        const protectedRoute = /preHandler:\s*(requireAuth|requireAdmin|requireDesk|requireStaff|requirePlatformAdmin)/.test(m[3]);
         if (!protectedRoute && !PUBLIC_ROUTES.has(key)) offenders.push(key);
       }
     }
@@ -122,5 +122,40 @@ describe('vazamento de erro interno', () => {
       .filter((f) => /status\(4\d\d\)\.send\(\{ error: (error|err)\b/.test(read(f)))
       .map((f) => path.basename(f));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('autorização por papel', () => {
+  it('só /superadmin/planos usa requireAuth puro; demais rotas privadas declaram papel', () => {
+    const offenders: string[] = [];
+    for (const file of walk(ROUTES)) {
+      for (const line of read(file).split('\n')) {
+        const m = /fastify\.\w+\(\s*'([^']+)'.*preHandler:\s*requireAuth\b/.exec(line);
+        if (m) offenders.push(`${path.basename(file)} ${m[1]}`);
+      }
+    }
+    expect(offenders).toEqual(['superadmin.ts /superadmin/planos']);
+  });
+  it('financeiro e relatórios são só do dono', () => {
+    for (const f of ['dashboard.ts', 'relatorios.ts']) expect(read(path.join(ROUTES, f))).not.toMatch(/requireStaff|requireDesk/);
+    expect(read(path.join(ROUTES, 'comissoes.ts'))).toMatch(/patch\('\/comissoes\/:id\/pagar', \{ preHandler: requireAdmin/);
+  });
+});
+
+describe('dinheiro: comanda e comissão', () => {
+  it('comanda não tem PUT/DELETE e o total nunca vem do corpo', () => {
+    const src = read(path.join(ROUTES, 'comandas.ts'));
+    expect(src).not.toMatch(/fastify\.(put|delete)\(/);
+    expect(src).not.toMatch(/\.\.\.request\.body/);
+  });
+  it('services de comanda e comissão não inserem/editam valores nem apagam', () => {
+    const c = read(path.join(SRC, 'services', 'comandaService.ts'));
+    const k = read(path.join(SRC, 'services', 'comissaoService.ts'));
+    expect(c).not.toMatch(/from\('comanda(s|_itens)'\)\s*\.(insert|update|delete)/);
+    expect(k).not.toMatch(/\.(insert|delete)\(/);
+    expect(k).not.toMatch(/\* *0\.5/);
+  });
+  it('rotas atualizam body só por schema/whitelist (sem repassar request.body direto em agendamentos)', () => {
+    expect(read(path.join(ROUTES, 'agendamentos.ts'))).not.toMatch(/Service\.(create|update)\([^)]*request\.body/);
   });
 });

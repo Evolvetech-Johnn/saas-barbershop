@@ -1,6 +1,6 @@
 import { sendError } from '../lib/httpError';
 import { ServicoService } from '../services/servicoService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAdmin } from '../middlewares/authMiddleware';
 
 // GET fica público: a página de agendamento do cliente final (sem login)
 // precisa listar os serviços da barbearia pra montar o booking.
@@ -34,7 +34,7 @@ const servicosRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.post('/servicos', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/servicos', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const novoServico = await ServicoService.create({ ...request.body, tenantId: request.tenantId });
       return reply.status(201).send(novoServico);
@@ -43,7 +43,7 @@ const servicosRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.put('/servicos/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.put('/servicos/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const atualizado = await ServicoService.update(request.tenantId, request.params.id, request.body);
       if (!atualizado) {
@@ -55,7 +55,7 @@ const servicosRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.delete('/servicos/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.delete('/servicos/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const deletado = await ServicoService.softDelete(request.tenantId, request.params.id);
       if (!deletado) {

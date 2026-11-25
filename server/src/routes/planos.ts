@@ -1,11 +1,11 @@
 import { sendError } from '../lib/httpError';
 import { PlanoFidelidadeService } from '../services/planoFidelidadeService';
 import { AssinaturaFidelidadeService } from '../services/assinaturaFidelidadeService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireDesk, requireStaff } from '../middlewares/authMiddleware';
 
 const planosRoutes = async (fastify: any, opts: any) => {
   // Get all Planos Fidelidade
-  fastify.get('/planos', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/planos', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
       const planos = await PlanoFidelidadeService.getAll(request.tenantId);
       return reply.send(planos);
@@ -15,7 +15,7 @@ const planosRoutes = async (fastify: any, opts: any) => {
   });
 
   // Get Assinaturas
-  fastify.get('/assinaturas', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/assinaturas', { preHandler: requireDesk }, async (request: any, reply: any) => {
     try {
       const assinaturas = await AssinaturaFidelidadeService.getAtivas(request.tenantId);
       return reply.send(assinaturas);
@@ -25,7 +25,7 @@ const planosRoutes = async (fastify: any, opts: any) => {
   });
 
   // Assinar Cliente
-  fastify.post('/assinaturas', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/assinaturas', { preHandler: requireDesk }, async (request: any, reply: any) => {
     try {
       const { clienteId, planoFidelidadeId } = request.body;
       const assinatura = await AssinaturaFidelidadeService.assinar(request.tenantId, clienteId, planoFidelidadeId);
@@ -36,7 +36,7 @@ const planosRoutes = async (fastify: any, opts: any) => {
   });
 
   // Cancelar assinatura
-  fastify.patch('/assinaturas/:id/cancelar', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.patch('/assinaturas/:id/cancelar', { preHandler: requireDesk }, async (request: any, reply: any) => {
     try {
       const assinatura = await AssinaturaFidelidadeService.cancelar(request.tenantId, request.params.id);
       if (!assinatura) {

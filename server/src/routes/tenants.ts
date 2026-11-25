@@ -1,6 +1,6 @@
 import { sendError } from '../lib/httpError';
 import { TenantService } from '../services/tenantService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAdmin } from '../middlewares/authMiddleware';
 import { isReservedSlug } from '../lib/reservedSlugs';
 import { toPublicTenant, toOwnerTenant, pickOwnerEditable } from '../lib/tenantView';
 import { PLATFORM_SLUG } from '../lib/platform';
@@ -60,7 +60,7 @@ const tenantsRoutes = async (fastify: any, opts: any) => {
   // Update: só o próprio tenant logado pode editar os próprios dados
   // (usado por Onboarding/Configurações). Mudanças administrativas em
   // qualquer tenant passam por /superadmin/tenants.
-  fastify.put('/tenants/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.put('/tenants/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       if (request.tenantId !== request.params.id) {
         return reply.status(403).send({ error: 'Forbidden' });

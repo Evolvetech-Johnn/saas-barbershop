@@ -3,7 +3,7 @@ import { useComandas } from '@/hooks/useComandas';
 import { financeiroService } from '@/services/financeiroService';
 
 export const useFinanceiro = () => {
-  const { comandas, loading, criarComanda, atualizarComanda, excluirComanda } = useComandas();
+  const { comandas, loading, criarComanda, estornarComanda } = useComandas();
 
   const dataInicio = new Date();
   dataInicio.setDate(1);
@@ -27,7 +27,6 @@ export const useFinanceiro = () => {
     periodo,
     setPeriodo,
     criarComanda,
-    atualizarComanda,
-    excluirComanda,
+    estornarComanda,
   };
 };

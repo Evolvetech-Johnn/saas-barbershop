@@ -34,7 +34,8 @@ export class SuperadminService {
             supabase.from('clientes').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id).is('deleted_at', null),
             supabase.from('profissionais').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id).is('deleted_at', null),
             supabase.from('agendamentos').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id),
-            supabase.from('comandas').select('total').eq('tenant_id', t.id).is('deleted_at', null).gte('data_hora', firstDayMonth),
+            supabase.from('comandas').select('total').eq('tenant_id', t.id).is('deleted_at', null)
+        .is('estornada_em', null).gte('data_hora', firstDayMonth),
             supabase.from('usuarios').select('email').eq('tenant_id', t.id).eq('papel', 'admin').is('deleted_at', null).limit(1).maybeSingle(),
           ]);
 

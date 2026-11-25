@@ -1,6 +1,6 @@
 import { sendError } from '../lib/httpError';
 import { ProfissionalService } from '../services/profissionalService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAdmin } from '../middlewares/authMiddleware';
 
 // GET fica público: a página de agendamento do cliente final (sem login)
 // precisa listar os profissionais da barbearia pra montar o booking.
@@ -34,7 +34,7 @@ const profissionaisRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.post('/profissionais', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/profissionais', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const newProfissional = await ProfissionalService.create({ ...request.body, tenantId: request.tenantId });
       return reply.status(201).send(newProfissional);
@@ -43,7 +43,7 @@ const profissionaisRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.put('/profissionais/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.put('/profissionais/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const updated = await ProfissionalService.update(request.tenantId, request.params.id, request.body);
       if (!updated) {
@@ -55,7 +55,7 @@ const profissionaisRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.delete('/profissionais/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.delete('/profissionais/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const deleted = await ProfissionalService.softDelete(request.tenantId, request.params.id);
       if (!deleted) {

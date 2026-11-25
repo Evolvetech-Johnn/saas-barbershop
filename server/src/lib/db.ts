@@ -56,9 +56,11 @@ export class Repo<T = any> {
   }
 
   async update(tenantId: string, id: string, data: Partial<T>): Promise<T | null> {
+    // nunca deixar o body mover o registro de tenant nem trocar a identidade
+    const { tenantId: _t, id: _i, createdAt: _c, ...seguro } = data as any;
     const { data: row, error } = await supabase
       .from(this.table)
-      .update(dataToSnake(data))
+      .update(dataToSnake(seguro))
       .eq('tenant_id', tenantId)
       .eq('id', id)
       .select()

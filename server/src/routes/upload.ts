@@ -1,8 +1,8 @@
 import { cloudinary } from '../lib/cloudinary';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAdmin } from '../middlewares/authMiddleware';
 
 const uploadRoutes = async (fastify: any, opts: any) => {
-  fastify.post('/upload', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/upload', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     const file = await request.file();
     if (!file) {
       return reply.status(400).send({ error: 'Nenhum arquivo enviado' });

@@ -44,31 +44,19 @@ export const useComandas = () => {
     }
   };
 
-  const atualizarComanda = async (comandaId: string, data: Partial<Comanda>) => {
-    if (!tenant) return;
+  const estornarComanda = async (comandaId: string, motivo: string) => {
+    if (!tenant) return false;
     try {
       const currentId = (tenant as any)._id || tenant.id;
-      const atualizada = await comandaService.update(currentId, comandaId, data);
-      setComandas(prev => prev.map(c => (((c as any)._id || c.id) === ((atualizada as any)._id || atualizada.id) ? atualizada : c)));
-      addToast('Comanda atualizada com sucesso', 'success');
+      await comandaService.estornar(currentId, comandaId, motivo);
+      // estornada deixa de contar nas listas e totais (o servidor também a omite)
+      setComandas(prev => prev.filter(c => ((c as any)._id || c.id) !== comandaId));
+      addToast('Comanda estornada', 'success');
       return true;
     } catch (error: any) {
       console.error(error);
-      addToast(error.message || 'Erro ao atualizar comanda', 'error');
+      addToast(error.message || 'Erro ao estornar comanda', 'error');
       return false;
-    }
-  };
-
-  const excluirComanda = async (comandaId: string) => {
-    if (!tenant) return;
-    try {
-      const currentId = (tenant as any)._id || tenant.id;
-      await comandaService.delete(currentId, comandaId);
-      setComandas(prev => prev.filter(c => ((c as any)._id || c.id) !== comandaId));
-      addToast('Comanda excluída com sucesso', 'success');
-    } catch (error) {
-      console.error(error);
-      addToast('Erro ao excluir comanda', 'error');
     }
   };
 
@@ -77,7 +65,6 @@ export const useComandas = () => {
     loading,
     carregarComandas,
     criarComanda,
-    atualizarComanda,
-    excluirComanda,
+    estornarComanda,
   };
 };

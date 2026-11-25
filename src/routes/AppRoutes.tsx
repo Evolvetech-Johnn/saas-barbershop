@@ -101,7 +101,7 @@ const AppRoutesContent: React.FC = () => {
           isFirstAccess ? (
             <Navigate to="/app/onboarding" replace />
           ) : (
-            <Navigate to="/app/dashboard" replace />
+            <Navigate to={usuario.papel === 'admin' ? '/app/dashboard' : '/app/agenda'} replace />
           )
         ) : (
           <div className="min-h-screen bg-base-950 flex items-center justify-center p-4">
@@ -118,9 +118,11 @@ const AppRoutesContent: React.FC = () => {
 
       <Route path="/app/dashboard" element={
         <ProtectedRoute>
+          {usuario && usuario.papel !== 'admin' ? <Navigate to="/app/agenda" replace /> : (
           <AppLayout>
             <DashboardPage />
           </AppLayout>
+          )}
         </ProtectedRoute>
       } />
 

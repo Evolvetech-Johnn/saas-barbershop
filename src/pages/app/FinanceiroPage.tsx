@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/context/AuthContext';
 import { useFinanceiro } from '@/hooks/useFinanceiro';
 
 import { FluxoCaixaTable } from '@/components/financeiro/FluxoCaixaTable';
 import { ComandaModal } from '@/components/financeiro/ComandaModal';
+import { ComandaDetalheModal } from '@/components/financeiro/ComandaDetalheModal';
 import { Comanda } from '@/types/comanda';
 import { formatters } from '@/utils/formatters';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -21,26 +23,17 @@ const getFormaPagamentoLabel = (forma: string): string => {
 };
 
 export const FinanceiroPage: React.FC = () => {
-  const { totais, comandas, criarComanda, atualizarComanda } = useFinanceiro();
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const { totais, comandas, criarComanda, estornarComanda } = useFinanceiro();
+  const { usuario } = useAuth();
+  const [isNovaOpen, setIsNovaOpen] = useState(false);
   const [comandaSelecionada, setComandaSelecionada] = useState<Comanda | undefined>();
 
-  const handleNovaComanda = () => {
-    setComandaSelecionada(undefined);
-    setIsModalOpen(true);
-  };
-
-  const handleVerComanda = (comanda: Comanda) => {
-    setComandaSelecionada(comanda);
-    setIsModalOpen(true);
-  };
+  // Comanda fechada é só leitura (detalhe + estorno); o formulário serve só para lançar uma nova.
+  const handleNovaComanda = () => setIsNovaOpen(true);
+  const handleVerComanda = (comanda: Comanda) => setComandaSelecionada(comanda);
 
   const handleSaveComanda = async (data: Partial<Comanda>) => {
-    if (comandaSelecionada) {
-      await atualizarComanda((comandaSelecionada as any)._id || comandaSelecionada.id, data);
-    } else {
-      await criarComanda(data);
-    }
+    await criarComanda(data);
   };
 
   return (
@@ -96,10 +89,17 @@ export const FinanceiroPage: React.FC = () => {
       </div>
 
       <ComandaModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        comanda={comandaSelecionada}
+        isOpen={isNovaOpen}
+        onClose={() => setIsNovaOpen(false)}
         onSave={handleSaveComanda}
+      />
+
+      <ComandaDetalheModal
+        isOpen={!!comandaSelecionada}
+        onClose={() => setComandaSelecionada(undefined)}
+        comanda={comandaSelecionada}
+        podeEstornar={usuario?.papel === 'admin'}
+        onEstornar={estornarComanda}
       />
     </div>
   );

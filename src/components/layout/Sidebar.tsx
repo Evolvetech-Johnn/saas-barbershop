@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTenant } from '@/context/TenantContext';
+import { useAuth } from '@/context/AuthContext';
 import { 
   LayoutDashboard, 
   Calendar, 
@@ -20,6 +21,12 @@ import {
   Megaphone,
   CreditCard,
 } from 'lucide-react';
+
+// Rotas que a API só libera para o dono (papel admin). Espelha server/src/routes.
+const SOMENTE_ADMIN = new Set([
+  '/app/dashboard', '/app/equipe', '/app/servicos', '/app/marketing',
+  '/app/relatorios', '/app/assinatura', '/app/configuracoes',
+]);
 
 const menuGroups = [
   {
@@ -65,6 +72,8 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => {
   const location = useLocation();
   const { tenant } = useTenant();
+  const { usuario } = useAuth();
+  const ehAdmin = usuario?.papel === 'admin';
   const [collapsed, setCollapsed] = useState(false);
 
   if (!tenant) return null;
@@ -108,7 +117,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin py-2">
-        {menuGroups.map((group, idx) => (
+        {menuGroups
+          .map((g) => ({ ...g, items: g.items.filter((i) => ehAdmin || !SOMENTE_ADMIN.has(i.path)) }))
+          .filter((g) => g.items.length > 0)
+          .map((group, idx) => (
           <div key={idx} className="mb-4">
             {!collapsed && (
               <div className="px-4 mb-1">

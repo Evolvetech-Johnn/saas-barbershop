@@ -14,7 +14,7 @@ Documento de retomada. Escrito ao final de uma sessão longa que levou o projeto
 | Repo | `github.com/Evolvetech-Johnn/saas-barbershop`, branch `main` | Commit `e8ddcad` + **mudanças locais não commitadas** (ver abaixo) |
 
 ### Logins de teste que já existem no banco
-- Superadmin: `admin@barbearia-saas.com` / `admin123` — tenant "Painel SaaS Admin", slug `plataforma-admin`
+- Superadmin: `admin@barbearia-saas.com` (senha fora do repositório; **trocar a antiga em produção**) — tenant "Painel SaaS Admin", slug `plataforma-admin`
 - Tenant demo "Barbearia Classic" (slug `classic`) existe mas **sem usuário de login próprio** ainda
 
 ## Arquitetura (resumo)

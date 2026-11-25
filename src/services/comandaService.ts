@@ -22,16 +22,11 @@ export const comandaService = {
     }, tenantId);
   },
 
-  update: async (tenantId: string, id: string, data: Partial<Comanda>): Promise<Comanda> => {
-    return apiRequest<Comanda>(`/comandas/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }, tenantId);
-  },
-
-  delete: async (tenantId: string, id: string): Promise<{ success: boolean }> => {
-    return apiRequest<{ success: boolean }>(`/comandas/${id}`, {
-      method: 'DELETE',
+  // Comanda fechada não se edita nem se apaga: correção = estorno (só o dono).
+  estornar: async (tenantId: string, id: string, motivo: string): Promise<Comanda> => {
+    return apiRequest<Comanda>(`/comandas/${id}/estornar`, {
+      method: 'POST',
+      body: JSON.stringify({ motivo }),
     }, tenantId);
   },
 

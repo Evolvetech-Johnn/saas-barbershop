@@ -1,22 +1,25 @@
 import { sendError } from '../lib/httpError';
-import { ComandaService } from '../services/comandaService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { escopoProfissional } from '../lib/scope';
+import { ComandaService, estornoSchema, novaComandaSchema } from '../services/comandaService';
+import { requireAdmin, requireStaff } from '../middlewares/authMiddleware';
 
+// Comanda fechada é imutável: não há PUT nem DELETE. Correção = estorno (admin) + nova comanda.
 const comandasRoutes = async (fastify: any, opts: any) => {
-  fastify.get('/comandas', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/comandas', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
-      const comandas = await ComandaService.getAll(request.tenantId);
-      return reply.send(comandas);
+      const escopo = await escopoProfissional(request);
+      return reply.send(await ComandaService.getAll(request.tenantId, escopo, request.query?.incluirEstornadas === '1'));
     } catch (error: any) {
       return sendError(reply, error);
     }
   });
 
-  fastify.get('/comandas/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/comandas/:id', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
-      const comanda = await ComandaService.getById(request.tenantId, request.params.id);
+      const escopo = await escopoProfissional(request);
+      const comanda = await ComandaService.getById(request.tenantId, request.params.id, escopo);
       if (!comanda) {
-        return reply.status(404).send({ error: 'Comanda not found' });
+        return reply.status(404).send({ error: 'Comanda não encontrada' });
       }
       return reply.send(comanda);
     } catch (error: any) {
@@ -24,34 +27,22 @@ const comandasRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.post('/comandas', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/comandas', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
-      const nova = await ComandaService.create({ ...request.body, tenantId: request.tenantId });
+      const entrada = novaComandaSchema.parse(request.body);
+      const escopo = await escopoProfissional(request);
+      const nova = await ComandaService.create(request.tenantId, request.user.sub, request.userRole, entrada, escopo);
       return reply.status(201).send(nova);
     } catch (error: any) {
       return sendError(reply, error);
     }
   });
 
-  fastify.put('/comandas/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/comandas/:id/estornar', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
-      const atualizada = await ComandaService.update(request.tenantId, request.params.id, request.body);
-      if (!atualizada) {
-        return reply.status(404).send({ error: 'Comanda not found' });
-      }
-      return reply.send(atualizada);
-    } catch (error: any) {
-      return sendError(reply, error);
-    }
-  });
-
-  fastify.delete('/comandas/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
-    try {
-      const deletada = await ComandaService.softDelete(request.tenantId, request.params.id);
-      if (!deletada) {
-        return reply.status(404).send({ error: 'Comanda not found' });
-      }
-      return reply.send({ success: true });
+      const { motivo } = estornoSchema.parse(request.body);
+      const estornada = await ComandaService.estornar(request.tenantId, request.user.sub, request.params.id, motivo);
+      return reply.send(estornada);
     } catch (error: any) {
       return sendError(reply, error);
     }

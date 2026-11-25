@@ -1,25 +1,29 @@
-import { sendError } from '../lib/httpError';
-import { AgendamentoService } from '../services/agendamentoService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { AppError, sendError } from '../lib/httpError';
+import { escopoProfissional } from '../lib/scope';
+import { AgendamentoService, atualizaAgendamentoSchema, novoAgendamentoSchema } from '../services/agendamentoService';
+import { requireStaff } from '../middlewares/authMiddleware';
+
+const STAFF_ROLES = ['admin', 'recepcao', 'profissional'];
 
 const agendamentosRoutes = async (fastify: any, opts: any) => {
-  // Get all with optional date range
-  fastify.get('/agendamentos', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  // Lista (barbeiro vê só a própria agenda)
+  fastify.get('/agendamentos', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
       const { startDate, endDate } = request.query;
-      const agendamentos = await AgendamentoService.getAll(request.tenantId, startDate, endDate);
+      const escopo = await escopoProfissional(request);
+      const agendamentos = await AgendamentoService.getAll(request.tenantId, startDate, endDate, escopo);
       return reply.send(agendamentos);
     } catch (error: any) {
       return sendError(reply, error);
     }
   });
 
-  // Get by ID
-  fastify.get('/agendamentos/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/agendamentos/:id', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
-      const agendamento = await AgendamentoService.getById(request.tenantId, request.params.id);
+      const escopo = await escopoProfissional(request);
+      const agendamento = await AgendamentoService.getById(request.tenantId, request.params.id, escopo);
       if (!agendamento) {
-        return reply.status(404).send({ error: 'Agendamento not found' });
+        return reply.status(404).send({ error: 'Agendamento não encontrado' });
       }
       return reply.send(agendamento);
     } catch (error: any) {
@@ -47,18 +51,35 @@ const agendamentosRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  // Create — pública: usada pelo cliente final na página de agendamento (sem login),
-  // o x-tenant-id vem da barbearia já identificada pelo slug na URL pública.
+  // Create — pública: usada pelo cliente final na página de agendamento (sem login) e pelo balcão.
+  // Com sessão de funcionário válida, o tenant vem do JWT; sem sessão, do x-tenant-id (vitrine).
+  // Duração, status e tenant nunca vêm do corpo; tudo é validado contra o catálogo do tenant.
   fastify.post(
     '/agendamentos',
     { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
     async (request: any, reply: any) => {
       try {
-        const tenantId = request.headers['x-tenant-id'] as string;
+        let tenantId = request.headers['x-tenant-id'] as string;
+        let staff = false;
+        let createdBy: string | undefined;
+        if (request.headers.authorization) {
+          try {
+            await request.jwtVerify();
+            if (STAFF_ROLES.includes(request.user?.role) && request.user?.tenantId) {
+              tenantId = request.user.tenantId;
+              staff = true;
+              createdBy = request.user.sub;
+            }
+          } catch {
+            // token inválido/expirado: trata como visitante
+          }
+        }
         if (!tenantId) {
           return reply.status(400).send({ error: 'Tenant ID is required' });
         }
-        const novo = await AgendamentoService.create({ ...request.body, tenantId });
+        if (request.body?.website) throw new AppError('Requisição inválida.', 400); // honeypot
+        const entrada = novoAgendamentoSchema.parse(request.body);
+        const novo = await AgendamentoService.create(tenantId, entrada, { staff, createdBy });
         return reply.status(201).send(novo);
       } catch (error: any) {
         return sendError(reply, error);
@@ -66,12 +87,13 @@ const agendamentosRoutes = async (fastify: any, opts: any) => {
     }
   );
 
-  // Update
-  fastify.put('/agendamentos/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.put('/agendamentos/:id', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
-      const atualizado = await AgendamentoService.update(request.tenantId, request.params.id, request.body);
+      const escopo = await escopoProfissional(request);
+      const dados = atualizaAgendamentoSchema.parse(request.body);
+      const atualizado = await AgendamentoService.update(request.tenantId, request.params.id, dados, escopo);
       if (!atualizado) {
-        return reply.status(404).send({ error: 'Agendamento not found' });
+        return reply.status(404).send({ error: 'Agendamento não encontrado' });
       }
       return reply.send(atualizado);
     } catch (error: any) {
@@ -79,12 +101,12 @@ const agendamentosRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  // Delete / Cancel
-  fastify.delete('/agendamentos/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.delete('/agendamentos/:id', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
-      const deletado = await AgendamentoService.softDelete(request.tenantId, request.params.id);
+      const escopo = await escopoProfissional(request);
+      const deletado = await AgendamentoService.softDelete(request.tenantId, request.params.id, escopo);
       if (!deletado) {
-        return reply.status(404).send({ error: 'Agendamento not found' });
+        return reply.status(404).send({ error: 'Agendamento não encontrado' });
       }
       return reply.send({ success: true });
     } catch (error: any) {

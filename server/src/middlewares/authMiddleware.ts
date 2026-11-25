@@ -16,6 +16,28 @@ export const requireAuth = async (request: FastifyRequest, reply: FastifyReply) 
   }
 };
 
+// Autorização por papel. admin = dono; recepcao = balcão (agenda, clientes, caixa);
+// profissional = barbeiro (só a própria agenda/comandas/comissões, filtrado nas rotas);
+// cliente = sem acesso a rotas internas.
+const requireRoles = (roles: string[]) => async (request: FastifyRequest, reply: FastifyReply) => {
+  try {
+    // @ts-ignore - fastify-jwt augments request with jwtVerify()
+    await (request as any).jwtVerify();
+    const payload = (request as any).user || {};
+    if (!roles.includes(payload.role)) {
+      return (reply as any).code(403).send({ error: 'Forbidden' });
+    }
+    (request as any).tenantId = payload.tenantId;
+    (request as any).userRole = payload.role;
+  } catch (err) {
+    return (reply as any).code(401).send({ error: 'Unauthorized' });
+  }
+};
+/** admin ou recepção (balcão). */
+export const requireDesk = requireRoles(['admin', 'recepcao']);
+/** qualquer funcionário: admin, recepção ou profissional. Nunca o papel cliente. */
+export const requireStaff = requireRoles(['admin', 'recepcao', 'profissional']);
+
 export const requireAdmin = async (request: FastifyRequest, reply: FastifyReply) => {
   try {
     // @ts-ignore - fastify-jwt augments request with jwtVerify()

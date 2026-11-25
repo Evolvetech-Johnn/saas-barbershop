@@ -1,7 +1,7 @@
 import { sendError } from '../lib/httpError';
 import { UsuarioService } from '../services/usuarioService';
 import { ProfissionalService } from '../services/profissionalService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAdmin, requireStaff } from '../middlewares/authMiddleware';
 import { gerarSenhaTemporaria } from '../lib/senhaTemporaria';
 
 // Gestão de contas de acesso (funcionários) da própria barbearia.
@@ -9,7 +9,7 @@ import { gerarSenhaTemporaria } from '../lib/senhaTemporaria';
 // Acesso com papel "profissional" mantém um registro espelho em `profissionais`,
 // que é o que aparece na agenda pros clientes escolherem.
 const usuariosRoutes = async (fastify: any, opts: any) => {
-  fastify.get('/usuarios', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/usuarios', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {
       const usuarios = await UsuarioService.getAll(request.tenantId);
       return reply.send(usuarios.map(({ senhaHash, ...u }) => u));
@@ -18,7 +18,7 @@ const usuariosRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.post('/usuarios', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/usuarios', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       if (request.userRole !== 'admin') {
         return reply.status(403).send({ error: 'Somente o administrador da barbearia pode criar acessos.' });
@@ -55,7 +55,7 @@ const usuariosRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.put('/usuarios/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.put('/usuarios/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       if (request.userRole !== 'admin') {
         return reply.status(403).send({ error: 'Somente o administrador da barbearia pode editar acessos.' });
@@ -82,7 +82,7 @@ const usuariosRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.delete('/usuarios/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.delete('/usuarios/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       if (request.userRole !== 'admin') {
         return reply.status(403).send({ error: 'Somente o administrador da barbearia pode remover acessos.' });

@@ -1,7 +1,7 @@
 import { PromocaoService } from '../services/promocaoService';
 import { SmartMarketingService } from '../services/smartMarketingService';
 import { supabase } from '../lib/supabase';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAdmin } from '../middlewares/authMiddleware';
 
 const promocoesRoutes = async (fastify: any, opts: any) => {
   // GET fica público: promoções ativas aparecem na página pública da barbearia.
@@ -21,7 +21,7 @@ const promocoesRoutes = async (fastify: any, opts: any) => {
   });
 
   // SMART MARKETING ENDPOINTS — ações internas do time da barbearia.
-  fastify.post('/promocoes/gerar-sugestoes', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/promocoes/gerar-sugestoes', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const sugestoes = await SmartMarketingService.analisarEGerarSugestoes(request.tenantId);
       return reply.send({ success: true, geradas: sugestoes.length, sugestoes });
@@ -31,7 +31,7 @@ const promocoesRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.get('/promocoes/sugestoes', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.get('/promocoes/sugestoes', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const { data, error } = await supabase
         .from('promocoes')
@@ -61,7 +61,7 @@ const promocoesRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.put('/promocoes/aprovar-sugestao/:id', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.put('/promocoes/aprovar-sugestao/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     const { id } = request.params;
     const updateData = request.body; // { titulo, descricao, data_inicio, data_fim, etc }
 

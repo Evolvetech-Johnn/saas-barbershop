@@ -63,19 +63,6 @@ export class UsuarioService {
     return data ? rowToCamel<Usuario>(data) : null;
   }
 
-  /** Login do superadmin da plataforma não é escopado por tenant — busca por papel='admin' em qualquer tenant. */
-  static async getAdminByEmail(email: string): Promise<Usuario | null> {
-    const { data, error } = await supabase
-      .from('usuarios')
-      .select('*')
-      .eq('email', email)
-      .eq('papel', 'admin')
-      .is('deleted_at', null)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    return data ? rowToCamel<Usuario>(data) : null;
-  }
-
   static async create(data: Partial<Usuario>): Promise<Usuario> {
     await hashIfPresent(data);
     const { data: row, error } = await supabase.from('usuarios').insert(dataToSnake(data)).select().single();

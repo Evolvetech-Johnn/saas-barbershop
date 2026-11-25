@@ -1,10 +1,10 @@
 import { sendError } from '../lib/httpError';
 import { stripe } from '../lib/stripe';
 import { StripeService } from '../services/stripeService';
-import { requireAuth } from '../middlewares/authMiddleware';
+import { requireAdmin } from '../middlewares/authMiddleware';
 
 const stripeRoutes = async (fastify: any, opts: any) => {
-  fastify.post('/stripe/checkout', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/stripe/checkout', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const { planoSaasId, email } = request.body;
       const result = await StripeService.createCheckoutSession(request.tenantId, planoSaasId, email);
@@ -14,7 +14,7 @@ const stripeRoutes = async (fastify: any, opts: any) => {
     }
   });
 
-  fastify.post('/stripe/portal', { preHandler: requireAuth }, async (request: any, reply: any) => {
+  fastify.post('/stripe/portal', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
       const result = await StripeService.createPortalSession(request.tenantId);
       return reply.send(result);

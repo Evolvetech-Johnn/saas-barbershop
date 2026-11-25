@@ -10,3 +10,4 @@ Aplicação em produção é manual no SQL Editor do Supabase (`/sync-schema`). 
 | Arquivo | Descrição | Aplicada em produção |
 |---|---|---|
 | `0001_baseline.sql` | (marcador) schema consolidado até o commit 3a768a8, inclui plano Franquia | sim |
+| `0002_comanda_atomica_estoque.sql` | RPCs fechar/estornar comanda e estoque, imutabilidade, anti-sobreposição | **não** |
