@@ -3,6 +3,7 @@ import { AppError } from '../lib/httpError';
 import { supabase } from '../lib/supabase';
 import { rowToCamel, dataToSnake } from '../lib/db';
 import { rpcError } from '../lib/rpc';
+import { AVISO_VERSAO } from '../lib/legal';
 import { hasOverlap } from '../lib/timeOverlap';
 
 export type StatusAgendamento = 'confirmado' | 'concluido' | 'faltou' | 'cancelado';
@@ -52,21 +53,23 @@ const telefone = z
 
 // Agendamento novo (público ou balcão). Duração, status e tenant NUNCA vêm do corpo.
 export const novoAgendamentoSchema = z.object({
-  profissionalId: z.string().uuid(),
-  servicoId: z.string().uuid(),
+  profissionalId: z.guid(),
+  servicoId: z.guid(),
   dataHora: dataValida,
-  clienteId: z.string().uuid().nullish(),
-  clienteNome: z.string().trim().min(2).max(100),
+  clienteId: z.guid().nullish(),
+  // o nome vai no e-mail enviado pelo sistema: link ali viraria spam
+  clienteNome: z.string().trim().min(2).max(100).refine((v) => !/:\/\/|www\.|\.(com|net|org|br|io)\b/i.test(v), 'Nome inválido'),
   clienteTelefone: telefone,
-  clienteEmail: z.string().trim().email().max(150).nullish().or(z.literal('')),
+  clienteEmail: z.string().trim().toLowerCase().email().max(150).nullish().or(z.literal('')),
   observacoes: z.string().trim().max(500).nullish(),
   website: z.string().max(0).optional(), // honeypot: robô preenche, humano não vê
+  aceitePrivacidade: z.boolean().optional(), // obrigatório na reserva pública
 });
 export type NovoAgendamento = z.infer<typeof novoAgendamentoSchema>;
 
 export const atualizaAgendamentoSchema = z
   .object({
-    profissionalId: z.string().uuid(),
+    profissionalId: z.guid(),
     dataHora: dataValida,
     duracaoMinutos: z.number().int().min(5).max(480),
     status: z.enum(['confirmado', 'concluido', 'faltou', 'cancelado']),
@@ -177,6 +180,10 @@ export class AgendamentoService {
    * (aí `clienteId` e observações internas são aceitos).
    */
   static async create(tenantId: string, entrada: NovoAgendamento, opts: { staff: boolean; createdBy?: string }) {
+    if (!opts.staff && !entrada.aceitePrivacidade) {
+      throw new AppError('Aceite o aviso de privacidade para agendar.', 422);
+    }
+
     const { data: tenant, error: tErr } = await supabase.from('tenants').select('id, status').eq('id', tenantId).maybeSingle();
     if (tErr) throw new Error(tErr.message);
     if (!tenant || tenant.status !== 'ativo') throw new AppError('Barbearia indisponível para agendamento.', 404);
@@ -213,6 +220,20 @@ export class AgendamentoService {
       if ((count || 0) >= MAX_RESERVAS_FUTURAS_POR_TELEFONE) {
         throw new AppError('Você já tem reservas em aberto. Cancele uma ou fale com a barbearia.', 429);
       }
+      if (entrada.clienteEmail) {
+        const { count: porEmail, error: eErr } = await supabase
+          .from('agendamentos')
+          .select('id', { count: 'exact', head: true })
+          .eq('tenant_id', tenantId)
+          .eq('cliente_email', entrada.clienteEmail)
+          .eq('status', 'confirmado')
+          .is('deleted_at', null)
+          .gte('data_hora', new Date(agora).toISOString());
+        if (eErr) throw new Error(eErr.message);
+        if ((porEmail || 0) >= MAX_RESERVAS_FUTURAS_POR_TELEFONE) {
+          throw new AppError('Você já tem reservas em aberto. Cancele uma ou fale com a barbearia.', 429);
+        }
+      }
     }
 
     if (opts.staff && entrada.clienteId) {
@@ -236,6 +257,8 @@ export class AgendamentoService {
         cliente_email: entrada.clienteEmail || null,
         observacoes: opts.staff ? entrada.observacoes ?? null : null,
         created_by: opts.createdBy ?? null,
+        aviso_versao: opts.staff ? null : AVISO_VERSAO,
+        aviso_aceito_em: opts.staff ? null : new Date().toISOString(),
       })
       .select()
       .single();

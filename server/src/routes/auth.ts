@@ -41,7 +41,7 @@ const authRoutes = async (fastify: any, opts: any) => {
 
     const platform = user.papel === 'admin' && (await isPlatformTenant(user.tenantId));
     const token = fastify.jwt.sign({ sub: user.id, tenantId: user.tenantId, role: user.papel, platform }, { expiresIn: '1h' });
-    const refreshToken = fastify.jwt.sign({ sub: user.id, tenantId: user.tenantId, role: user.papel, platform }, { expiresIn: '7d' });
+    const refreshToken = fastify.jwt.sign({ sub: user.id, tenantId: user.tenantId, role: user.papel, platform, typ: 'refresh' }, { expiresIn: '7d' });
     return reply.send({ token, refreshToken, user });
   });
 
@@ -79,7 +79,7 @@ const authRoutes = async (fastify: any, opts: any) => {
     };
 
     const token = fastify.jwt.sign({ sub: user.id, tenantId: user.tenantId, role: user.papel, platform: true }, { expiresIn: '1h' });
-    const refreshToken = fastify.jwt.sign({ sub: user.id, tenantId: user.tenantId, role: user.papel, platform: true }, { expiresIn: '7d' });
+    const refreshToken = fastify.jwt.sign({ sub: user.id, tenantId: user.tenantId, role: user.papel, platform: true, typ: 'refresh' }, { expiresIn: '7d' });
     return reply.send({ token, refreshToken, user });
   });
 
@@ -89,6 +89,7 @@ const authRoutes = async (fastify: any, opts: any) => {
     const { refreshToken } = bodySchema.parse(request.body);
     try {
       const decoded: any = fastify.jwt.verify(refreshToken);
+      if (decoded.typ !== 'refresh') return reply.status(401).send({ error: 'Invalid refresh token' });
       const usuario = await UsuarioService.getByIdAnyTenant(decoded.sub);
       if (!usuario) {
         return reply.status(401).send({ error: 'Invalid user' });

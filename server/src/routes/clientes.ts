@@ -13,6 +13,15 @@ const clientesRoutes = async (fastify: any, opts: any) => {
     }
   });
 
+  // Retorno: visitas, última visita e ciclo médio
+  fastify.get('/clientes/resumo', { preHandler: requireDesk }, async (request: any, reply: any) => {
+    try {
+      return reply.send(await ClienteService.resumo(request.tenantId));
+    } catch (error: any) {
+      return sendError(reply, error);
+    }
+  });
+
   // Get cliente by ID
   fastify.get('/clientes/:id', { preHandler: requireStaff }, async (request: any, reply: any) => {
     try {

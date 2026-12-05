@@ -9,6 +9,7 @@ import { PublicLayout } from '@/components/layout/PublicLayout';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { SuperAdminLayout } from '@/components/layout/SuperAdminLayout';
 import { WhatsAppProvider } from '@/context/WhatsAppContext';
+import { ConfirmProvider } from '@/components/ui/ConfirmDialog';
 
 // Cada página vira um chunk separado, carregado só quando a rota é visitada
 // — evita um bundle único de ~1MB com todas as telas do app de uma vez.
@@ -30,6 +31,14 @@ const PlanosPage = lazy(() => import('@/pages/app/PlanosPage').then((m) => ({ de
 const ConfiguracoesPage = lazy(() => import('@/pages/app/ConfiguracoesPage').then((m) => ({ default: m.ConfiguracoesPage })));
 const AssinaturaPage = lazy(() => import('@/pages/app/AssinaturaPage').then((m) => ({ default: m.AssinaturaPage })));
 const MarketingPage = lazy(() => import('@/pages/app/marketing/MarketingPage').then((m) => ({ default: m.MarketingPage })));
+
+const CaixaPage = lazy(() => import('@/pages/app/CaixaPage').then((m) => ({ default: m.CaixaPage })));
+const LandingPage = lazy(() => import('@/pages/public/LandingPage').then((m) => ({ default: m.LandingPage })));
+const PrivacidadePage = lazy(() => import('@/pages/public/LegalPages').then((m) => ({ default: m.PrivacidadePage })));
+const TermosPage = lazy(() => import('@/pages/public/LegalPages').then((m) => ({ default: m.TermosPage })));
+const ReservaPage = lazy(() => import('@/pages/public/ReservaPage').then((m) => ({ default: m.ReservaPage })));
+const DescadastroPage = lazy(() => import('@/pages/public/DescadastroPage').then((m) => ({ default: m.DescadastroPage })));
+const NaoEncontradaPage = lazy(() => import('@/pages/public/NaoEncontradaPage').then((m) => ({ default: m.NaoEncontradaPage })));
 
 // Super Admin Pages
 const SuperAdminLoginPage = lazy(() => import('@/pages/superadmin/SuperAdminLoginPage').then((m) => ({ default: m.SuperAdminLoginPage })));
@@ -84,6 +93,11 @@ const AppRoutesContent: React.FC = () => {
     <Suspense fallback={<PageFallback />}>
     <Routes>
       <Route path="/styleguide" element={<StyleguidePage />} />
+
+      <Route path="/privacidade" element={<PrivacidadePage />} />
+      <Route path="/termos" element={<TermosPage />} />
+      <Route path="/reserva/:token" element={<ReservaPage />} />
+      <Route path="/descadastrar/:token" element={<DescadastroPage />} />
 
       <Route path="/:slug" element={
         <PublicLayout>
@@ -216,7 +230,14 @@ const AppRoutesContent: React.FC = () => {
           </AppLayout>
         </ProtectedRoute>
       } />
-      <Route path="/" element={<Navigate to="/app/login" replace />} />
+      <Route path="/app/caixa" element={
+        <ProtectedRoute>
+          <AppLayout>
+            <CaixaPage />
+          </AppLayout>
+        </ProtectedRoute>
+      } />
+      <Route path="/" element={usuario ? <Navigate to="/app/login" replace /> : <LandingPage />} />
       <Route path="/app/*" element={
         <ProtectedRoute>
           <AppLayout>
@@ -247,7 +268,7 @@ const AppRoutesContent: React.FC = () => {
       } />
 
       {/* Fallback para rotas não encontradas */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NaoEncontradaPage />} />
     </Routes>
     </Suspense>
   );
@@ -260,7 +281,9 @@ export const AppRoutes: React.FC = () => {
         <AuthProvider>
           <ToastProvider>
             <WhatsAppProvider>
-              <AppRoutesContent />
+              <ConfirmProvider>
+                <AppRoutesContent />
+              </ConfirmProvider>
             </WhatsAppProvider>
           </ToastProvider>
         </AuthProvider>

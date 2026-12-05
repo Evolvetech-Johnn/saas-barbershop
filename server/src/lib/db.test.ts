@@ -23,6 +23,10 @@ describe('dataToSnake', () => {
     expect(dataToSnake({ nome: 'X', ativo: undefined })).toEqual({ nome: 'X' });
   });
 
+  it('ignora chave em snake_case: body não pode sobrescrever tenant_id', () => {
+    expect(dataToSnake({ tenantId: 'meu', tenant_id: 'vitima', deleted_at: 'x', nome: 'X' })).toEqual({ tenant_id: 'meu', nome: 'X' });
+  });
+
   it('é o inverso de rowToCamel para um objeto simples', () => {
     const original = { tenant_id: '1', duracao_minutos: 30 };
     expect(dataToSnake(rowToCamel(original))).toEqual(original);

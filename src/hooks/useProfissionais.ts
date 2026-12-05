@@ -39,7 +39,7 @@ export function useProfissionais() {
       return true;
     } catch (error) {
       console.error(error);
-      addToast('Erro ao cadastrar profissional', 'error');
+      addToast((error as Error).message || 'Erro ao cadastrar profissional', 'error');
       return false;
     }
   };

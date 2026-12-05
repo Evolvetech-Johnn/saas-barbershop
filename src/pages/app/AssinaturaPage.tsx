@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/Button';
 
 const formatLimite = (v: number | null) => (v === null ? 'Ilimitado' : v);
 
+import { UsoDoPlano } from '@/components/dashboard/UsoDoPlano';
+
 export const AssinaturaPage: React.FC = () => {
   const { tenant } = useTenant();
   const { usuario } = useAuth();
@@ -70,6 +72,8 @@ export const AssinaturaPage: React.FC = () => {
           Gerenciar cobrança
         </Button>
       </div>
+
+      <UsoDoPlano />
 
       {loading ? (
         <p className="text-center text-support-400 py-10">Carregando planos...</p>

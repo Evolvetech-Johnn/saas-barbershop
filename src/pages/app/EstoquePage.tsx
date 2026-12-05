@@ -8,8 +8,11 @@ import { Produto } from '@/types/produto';
 import { estoqueService } from '@/services/estoqueService';
 import { useTenant } from '@/context/TenantContext';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+
 export const EstoquePage: React.FC = () => {
   const { tenant } = useTenant();
+  const confirmar = useConfirm();
   const { produtos, produtosEstoqueBaixo, carregarProdutos, criarProduto, atualizarProduto } = useEstoque();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [produtoEditar, setProdutoEditar] = useState<Produto | undefined>();
@@ -24,9 +27,9 @@ export const EstoquePage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleExcluirProduto = (produtoId: string) => {
-    if (tenant && window.confirm('Tem certeza que deseja excluir este produto?')) {
-      estoqueService.delete(tenant.id, produtoId);
+  const handleExcluirProduto = async (produtoId: string) => {
+    if (tenant && (await confirmar({ titulo: 'Excluir produto?', descricao: 'Ele sai do estoque; as vendas já feitas continuam no histórico.', confirmar: 'Excluir', destrutivo: true }))) {
+      await estoqueService.delete(tenant.id, produtoId);
       carregarProdutos();
     }
   };

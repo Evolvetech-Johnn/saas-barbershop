@@ -6,8 +6,11 @@ import { PlanoFidelidadeCard } from '@/components/planos/PlanoFidelidadeCard';
 import { useToast } from '@/context/ToastContext';
 import { Avatar } from '@/components/ui/Avatar';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+
 export const PlanosPage: React.FC = () => {
   const { planos, assinaturas, loading, assinar, cancelar } = usePlanos();
+  const confirmar = useConfirm();
   const { clientes } = useClientes();
   const { addToast } = useToast();
   
@@ -115,8 +118,8 @@ export const PlanosPage: React.FC = () => {
                     </div>
                   </div>
                   <div>
-                    <Button variant="secondary" size="sm" className="text-red-400 hover:text-red-300 hover:bg-red-900/20" onClick={() => {
-                      if (window.confirm('Cancelar assinatura deste cliente?')) {
+                    <Button variant="secondary" size="sm" className="text-red-400 hover:text-red-300 hover:bg-red-900/20" onClick={async () => {
+                      if (await confirmar({ titulo: 'Cancelar assinatura?', descricao: 'O cliente perde o benefício do clube.', confirmar: 'Cancelar assinatura', destrutivo: true })) {
                         cancelar(ass.id);
                       }
                     }}>

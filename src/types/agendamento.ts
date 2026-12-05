@@ -13,4 +13,6 @@ export interface Agendamento {
   clienteNome: string;
   clienteTelefone: string;
   clienteEmail?: string;
+  aceitePrivacidade?: boolean;
+  website?: string; // honeypot
 }

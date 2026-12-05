@@ -58,7 +58,7 @@ export class UsuarioService {
   }
 
   static async getByIdAnyTenant(id: string): Promise<Usuario | null> {
-    const { data, error } = await supabase.from('usuarios').select('*').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('usuarios').select('*').eq('id', id).is('deleted_at', null).maybeSingle();
     if (error) throw new Error(error.message);
     return data ? rowToCamel<Usuario>(data) : null;
   }
@@ -85,6 +85,12 @@ export class UsuarioService {
 
   static async softDelete(tenantId: string, id: string): Promise<Usuario | null> {
     return this.update(tenantId, id, { deletedAt: new Date().toISOString() } as any);
+  }
+
+  /** Só para desfazer um acesso recém-criado quando o passo seguinte falha (ex.: limite do plano). */
+  static async desfazerCriacao(tenantId: string, id: string): Promise<void> {
+    const { error } = await supabase.from('usuarios').delete().eq('tenant_id', tenantId).eq('id', id);
+    if (error) throw new Error(error.message);
   }
 
   static compareSenha(senha: string, senhaHash: string): Promise<boolean> {

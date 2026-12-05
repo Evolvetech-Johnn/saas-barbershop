@@ -23,6 +23,10 @@ const PUBLIC_ROUTES = new Set([
   'auth.ts POST /auth/admin-login',
   'auth.ts POST /auth/refresh',
   'conteudos.ts GET /conteudos',
+  // link do e-mail: sem sessão, autorizadas pelo token assinado (lib/links.ts)
+  'publico.ts POST /publico/reserva/consultar',
+  'publico.ts POST /publico/reserva/cancelar',
+  'publico.ts POST /publico/descadastro',
   'profissionais.ts GET /profissionais',
   'profissionais.ts GET /profissionais/:id',
   'promocoes.ts GET /promocoes',
@@ -50,7 +54,7 @@ describe('arquitetura do backend', () => {
       let m: RegExpExecArray | null;
       while ((m = re.exec(src))) {
         const key = `${path.basename(file)} ${m[1].toUpperCase()} ${m[2]}`;
-        const protectedRoute = /preHandler:\s*(requireAuth|requireAdmin|requireDesk|requireStaff|requirePlatformAdmin)/.test(m[3]);
+        const protectedRoute = /preHandler:\s*(requireAuth|requireAdmin|requireDesk|requireStaff|requirePlatformAdmin|requireCronSecret)/.test(m[3]);
         if (!protectedRoute && !PUBLIC_ROUTES.has(key)) offenders.push(key);
       }
     }
@@ -157,5 +161,16 @@ describe('dinheiro: comanda e comissão', () => {
   });
   it('rotas atualizam body só por schema/whitelist (sem repassar request.body direto em agendamentos)', () => {
     expect(read(path.join(ROUTES, 'agendamentos.ts'))).not.toMatch(/Service\.(create|update)\([^)]*request\.body/);
+  });
+});
+
+describe('caixa e lembretes', () => {
+  it('caixa só escreve por função do banco; movimentos não são editados nem apagados', () => {
+    const src = read(path.join(SRC, 'services', 'caixaService.ts'));
+    expect(src).not.toMatch(/\.(insert|update|delete|upsert)\(/);
+  });
+  it('rotas do link público não leem tenant de header, query ou body', () => {
+    const src = read(path.join(ROUTES, 'publico.ts'));
+    expect(src).not.toMatch(/tenantId|x-tenant-id/);
   });
 });

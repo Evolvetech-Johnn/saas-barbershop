@@ -9,6 +9,9 @@ import { useServicos } from '@/hooks/useServicos';
 import { useProfissionais } from '@/hooks/useProfissionais';
 import { Scissors, User as UserIcon, Calendar as CalendarIcon, CheckCircle2, ChevronRight, ChevronLeft, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { diaLocal } from '@/utils/retorno';
+import { EMAIL_ATIVO } from '@/config/site';
 
 export const AgendamentoPublicoForm: React.FC = () => {
   const { tenant } = useTenant();
@@ -28,6 +31,10 @@ export const AgendamentoPublicoForm: React.FC = () => {
     horario: '',
   });
 
+  const [aceite, setAceite] = useState(false);
+  const [website, setWebsite] = useState(''); // honeypot: invisível para pessoas
+  const [enviando, setEnviando] = useState(false);
+
   const servicoSelecionado = servicos.find((servico) => ((servico as any)._id || servico.id) === formData.servico);
   const duracaoMinutos = servicoSelecionado?.duracaoMinutos ?? 30;
 
@@ -40,7 +47,7 @@ export const AgendamentoPublicoForm: React.FC = () => {
       return;
     }
     const currentTenantId = (tenant as any)._id || tenant.id;
-    const dataISO = selectedDate.toISOString().slice(0, 10);
+    const dataISO = diaLocal(selectedDate);
     setCarregandoHorarios(true);
     agendamentoService
       .getHorariosDisponiveis(currentTenantId, formData.profissional, dataISO, duracaoMinutos)
@@ -63,6 +70,7 @@ export const AgendamentoPublicoForm: React.FC = () => {
     const dataHora = new Date(selectedDate);
     dataHora.setHours(horas, minutos, 0, 0);
 
+    setEnviando(true);
     try {
       const currentTenantId = (tenant as any)._id || tenant.id;
       await agendamentoService.create(currentTenantId, {
@@ -73,13 +81,16 @@ export const AgendamentoPublicoForm: React.FC = () => {
         profissionalId: formData.profissional,
         dataHora,
         duracaoMinutos,
-        status: 'confirmado'
+        status: 'confirmado',
+        aceitePrivacidade: aceite,
+        website,
       });
 
       setStep(4);
     } catch (error: any) {
       addToast(error.message || 'Horário não disponível. Escolha outro.', 'error');
     }
+    setEnviando(false);
   };
 
   const handleNextStep = () => {
@@ -288,7 +299,7 @@ export const AgendamentoPublicoForm: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm text-text-secondary mb-1">Telefone (WhatsApp)</label>
+                      <label className="block text-sm text-text-secondary mb-1">Telefone</label>
                       <Input
                         placeholder="(11) 99999-9999"
                         value={formData.telefone}
@@ -308,11 +319,29 @@ export const AgendamentoPublicoForm: React.FC = () => {
                 </div>
               </div>
               
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+              />
+              <label className="flex items-start gap-3 text-sm text-text-secondary">
+                <input type="checkbox" className="mt-1 w-4 h-4" checked={aceite} onChange={(e) => setAceite(e.target.checked)} />
+                <span>
+                  Li o <Link to="/privacidade" target="_blank" className="underline">aviso de privacidade</Link> e os{' '}
+                  <Link to="/termos" target="_blank" className="underline">termos</Link>.
+                </span>
+              </label>
+
               <div className="flex justify-between pt-6">
                 <Button variant="ghost" onClick={handlePrevStep} className="gap-2">
                   <ChevronLeft className="w-4 h-4" /> Voltar
                 </Button>
-                <Button onClick={handleSubmit} disabled={!formData.horario || !formData.nome || !formData.telefone}>
+                <Button onClick={handleSubmit} isLoading={enviando} disabled={!formData.horario || !formData.nome || !formData.telefone || !aceite}>
                   Confirmar Agendamento
                 </Button>
               </div>
@@ -331,11 +360,13 @@ export const AgendamentoPublicoForm: React.FC = () => {
                 <p className="text-text-secondary max-w-sm mx-auto">
                   Seu horário está confirmado para <strong className="text-text-primary">{selectedDate.toLocaleDateString('pt-BR')} às {formData.horario}</strong>. 
                   Te esperamos lá!
+                  {EMAIL_ATIVO && formData.email ? ' Você vai receber a confirmação por e-mail.' : ''}
                 </p>
               </div>
               <div className="pt-6">
                 <Button variant="outline" onClick={() => {
                   setStep(1);
+                  setAceite(false);
                   setFormData({ nome: '', telefone: '', email: '', servico: '', profissional: '', horario: '' });
                 }}>
                   Fazer outro agendamento

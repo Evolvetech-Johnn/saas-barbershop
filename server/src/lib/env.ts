@@ -27,6 +27,15 @@ export function validateEnv(env: Env = process.env): string[] {
   if (stripeKeys.some(Boolean) && !stripeKeys.every(Boolean)) {
     problems.push('STRIPE_SECRET_KEY e STRIPE_WEBHOOK_SECRET devem ser definidas juntas');
   }
+  if (env.RESEND_API_KEY && !env.NOTIFY_FROM_EMAIL) {
+    problems.push('NOTIFY_FROM_EMAIL é obrigatória quando RESEND_API_KEY está definida');
+  }
+  if (isProd && env.RESEND_API_KEY) {
+    // sem estas duas os links de cancelar e descadastrar saem quebrados
+    if (!/^https:\/\/(?!localhost)/.test(env.FRONTEND_URL || '')) problems.push('FRONTEND_URL precisa ser https para enviar e-mail');
+    if (!/^https:\/\//.test(env.API_PUBLIC_URL || '')) problems.push('API_PUBLIC_URL (https) é obrigatória para o descadastro do e-mail');
+  }
+  if (env.CRON_SECRET && env.CRON_SECRET.length < 24) problems.push('CRON_SECRET fraca: use 24+ caracteres aleatórios');
   return problems;
 }
 

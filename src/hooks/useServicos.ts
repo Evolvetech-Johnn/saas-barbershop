@@ -39,7 +39,7 @@ export function useServicos() {
       return true;
     } catch (error) {
       console.error(error);
-      addToast('Erro ao cadastrar serviço', 'error');
+      addToast((error as Error).message || 'Erro ao cadastrar serviço', 'error');
       return false;
     }
   };

@@ -9,8 +9,11 @@ import { AcessosEquipe } from '@/components/equipe/AcessosEquipe';
 import { Profissional } from '@/types/profissional';
 import { formatCurrency } from '@/utils/formatters';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+
 export const EquipePage: React.FC = () => {
   const { profissionais, loading, criarProfissional, atualizarProfissional, excluirProfissional } = useProfissionais();
+  const confirmar = useConfirm();
   const { resumo } = useComissoes();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [profissionalEditando, setProfissionalEditando] = useState<Profissional | null>(null);
@@ -33,8 +36,8 @@ export const EquipePage: React.FC = () => {
     }
   };
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Tem certeza que deseja remover este profissional?')) {
+  const handleDelete = async (id: string) => {
+    if (await confirmar({ titulo: 'Remover profissional?', descricao: 'Ele deixa de aparecer na agenda.', confirmar: 'Remover', destrutivo: true })) {
       excluirProfissional(id);
     }
   };

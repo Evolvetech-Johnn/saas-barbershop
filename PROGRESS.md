@@ -38,16 +38,37 @@ Decisão pendente: comissão do barbeiro em serviço de cliente do clube hoje é
 ## Risco do deploy desta etapa
 O `Dockerfile` define `NODE_ENV=production`. Com o novo `assertEnv`, o backend **não sobe** no Render se `JWT_PRIVATE_KEY` tiver menos de 32 caracteres (ou for `secret`/`supersecret`/`changeme`) ou se `FRONTEND_URL` não estiver definida. Conferir as variáveis no Render **antes** do push; trocar o JWT invalida as sessões abertas.
 
+## Etapa 3 — melhorias trazidas do Medicare (2026-12-04) — código pronto, **sem commit, sem deploy, migrations 0002 e 0003 não aplicadas**
+- [x] Lembretes por e-mail (Resend): fila no banco, confirmação/24h/2h/cancelamento, link assinado para ver e cancelar, descadastro; agendador em `.github/workflows/lembretes.yml`. Só para reserva com aceite do aviso.
+- [x] LGPD: aceite versionado na reserva pública; páginas de privacidade e termos (**minutas**, com pendências marcadas).
+- [x] Limites de plano no banco; caixa do dia (centavos, imutável após fechar); clientes "para chamar de volta" (dono e recepção; dados reais no lugar dos fixos).
+- [x] Visual e uso: vitrine do produto, 404, diálogo de confirmação, primeiros passos, uso do plano, mensagens de erro do servidor; cores `base-*`, `support-*` e `border-subtle/strong` restauradas no Tailwind (as bordas saíam brancas).
+- [x] Operação: cabeçalhos no Vercel, Dependabot, `npm audit` no CI, runbooks em `docs/operations/`, oferta em `docs/venda/`.
+- [x] Dependências: Fastify 5, @fastify/jwt 10, zod 4 (auditoria de produção zerada). Exige Node 20+.
+- [x] Auditoria `tenant-isolation`: corrigidos `tenant_id` no corpo movendo registro entre barbearias (crítico), usuário removido renovando acesso, token de renovação valendo como acesso, descadastro após exclusão, e-mail a terceiros pela reserva pública, limite de requisições atrás de proxy.
+- [x] Revisão `conformidade-lgpd`: corrigidos configuração obrigatória para enviar e-mail, e-mail em reserva de balcão, acesso do barbeiro ao retorno de todos os clientes.
+
+Verificado: `tsc` (raiz e server), 106 testes backend + 15 frontend, lint (só avisos), build, auditoria de produção, fumaça do servidor sem banco, telas no navegador com API falsa. **Não verificado:** Supabase real, e-mail real, deploy, ações de gravação pela tela contra o backend real, E2E.
+
+### Pendências desta etapa
+- Jurídico: textos de privacidade/termos, base legal dos lembretes e formato do checkbox, DPA (Resend, Supabase, hospedagem), prazos de retenção, contrato do SaaS.
+- Técnico: purge de `notificacoes`; expiração do link de reserva; versão do aviso em fonte única; caixa e comandas ainda aceitam `DELETE` direto no banco (só `UPDATE` é bloqueado); histórico de visitas casa por telefone; access token segue válido até 1 h após remover o usuário; captcha na reserva.
+- Antes de qualquer ação de contato a partir de "chamar de volta": consentimento de marketing no cadastro.
+- Catálogo `planos_saas` promete recursos que não existem.
+- Não feito: trial self-service, cobrança/Stripe, MFA, clube recorrente, WhatsApp, lista de espera, multiunidade, E2E, cofre de credenciais, ambiente demo, fiscal.
+
 ## Próximas etapas
 - [ ] Corrigir pendências 1–4 acima (cada uma com teste)
 - [ ] `tests` de isolamento por tenant nos services (mock do Supabase ou banco de teste)
 - [ ] MFA para o admin da plataforma
 - [ ] `/api/health` com checagem de banco; logger sem dado pessoal
-- [ ] E-mail (Resend) + fila de lembretes; WhatsApp real atrás de interface
-- [ ] LGPD: termos, privacidade, consentimento, descadastro, foto com consentimento
-- [ ] `dev-demo` com dados fictícios; landing honesta; oferta Fundador e scripts (ver `planejamento-venda-urgente.md` do AgilizaMed)
-- [ ] Runbooks: deploy, backup/restauração, incidentes, rotação de chaves
+- [x] E-mail (Resend) + fila de lembretes (código; falta ligar)
+- [ ] WhatsApp real atrás de interface
+- [ ] LGPD: revisão jurídica das minutas; foto com consentimento
+- [ ] `dev-demo` com dados fictícios
+- [x] Landing, oferta Fundador e scripts
+- [x] Runbooks (restauração ainda não ensaiada)
 - [ ] Comissão e pagamento insert-only; centavos inteiros
 
 ## Dívidas conhecidas
-Stripe sem chaves; WhatsApp mock; sem e-mail; Render free hiberna; upload de foto uma por vez; schema aplicado à mão.
+Stripe sem chaves; WhatsApp mock; e-mail não ligado; Render free hiberna; upload de foto uma por vez; schema aplicado à mão.

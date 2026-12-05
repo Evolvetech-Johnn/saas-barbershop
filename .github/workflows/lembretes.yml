@@ -1,0 +1,31 @@
+# Dispara a fila de e-mails (confirmação, lembretes, cancelamento).
+# Só roda se os secrets API_URL (ex.: https://api.exemplo.com/api) e CRON_SECRET existirem.
+# O agendamento do GitHub pode atrasar; para volume real, use um cron dedicado.
+name: Lembretes
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: lembretes
+  cancel-in-progress: false
+
+jobs:
+  processar:
+    runs-on: ubuntu-latest
+    env:
+      API_URL: ${{ secrets.API_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Processar fila
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Secrets não configurados: nada a fazer."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 120 --retry 2 --retry-delay 30 \
+            -X POST -H "Authorization: Bearer $CRON_SECRET" "$API_URL/notificacoes/processar"

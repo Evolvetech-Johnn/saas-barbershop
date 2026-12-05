@@ -2,13 +2,14 @@ import React, { useEffect } from 'react';
 import { useTenant } from '@/context/TenantContext';
 import { Button } from '@/components/ui/Button';
 import { Link, useParams } from 'react-router-dom';
+import { NaoEncontradaPage } from '@/pages/public/NaoEncontradaPage';
 
 interface PublicLayoutProps {
   children: React.ReactNode;
 }
 
 export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
-  const { tenant, switchTenant, availableTenants } = useTenant();
+  const { tenant, switchTenant, availableTenants, carregado } = useTenant();
   const { slug } = useParams<{ slug: string }>();
 
   useEffect(() => {
@@ -18,6 +19,10 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
       }
     }
   }, [slug, availableTenants, tenant, switchTenant]);
+
+  if (carregado && !availableTenants.some((t) => t.slug === slug) && tenant?.slug !== slug) {
+    return <NaoEncontradaPage />;
+  }
 
   if (!tenant || tenant.slug !== slug) {
     return <div className="min-h-screen bg-base-950 flex items-center justify-center"><p className="text-support-300">Carregando...</p></div>;
@@ -82,6 +87,10 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
               <p className="text-support-300 text-sm">{tenant.horarioFuncionamento}</p>
             </div>
           </div>
+          <p className="mt-8 text-xs text-support-300 space-x-4">
+            <Link to="/privacidade" className="underline">Privacidade</Link>
+            <Link to="/termos" className="underline">Termos</Link>
+          </p>
         </div>
       </footer>
     </div>

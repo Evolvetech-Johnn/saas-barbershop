@@ -6,8 +6,11 @@ import { useServicos } from '@/hooks/useServicos';
 import { ServicoForm } from '@/components/servicos/ServicoForm';
 import { Servico } from '@/types/servico';
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+
 export const ServicosPage: React.FC = () => {
   const { servicos, loading, criarServico, atualizarServico, excluirServico } = useServicos();
+  const confirmar = useConfirm();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [servicoEditando, setServicoEditando] = useState<Servico | null>(null);
 
@@ -29,8 +32,8 @@ export const ServicosPage: React.FC = () => {
     }
   };
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Tem certeza que deseja remover este serviço?')) {
+  const handleDelete = async (id: string) => {
+    if (await confirmar({ titulo: 'Remover serviço?', descricao: 'Ele deixa de aparecer na agenda e na página pública.', confirmar: 'Remover', destrutivo: true })) {
       excluirServico(id);
     }
   };

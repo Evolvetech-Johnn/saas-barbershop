@@ -39,7 +39,7 @@ export const useClientes = () => {
       return true;
     } catch (error) {
       console.error(error);
-      addToast('Erro ao cadastrar cliente', 'error');
+      addToast((error as Error).message || 'Erro ao cadastrar cliente', 'error');
       return false;
     }
   };

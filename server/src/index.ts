@@ -9,13 +9,19 @@ import dotenv from 'dotenv';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { assertEnv, jwtSecret } from './lib/env';
 import { errorResponse } from './lib/httpError';
+import { limparUrl } from './lib/logs';
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
   // Use a require import here to avoid TypeScript issues with Fastify's callable type in this project setup.
   // This keeps runtime behavior intact while avoiding a compile-time mismatch with the installed types.
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const Fastify: any = require('fastify');
-  const server = Fastify({ logger: true });
+  const server = Fastify({
+    // em produção há um proxy na frente: sem isto o limite de requisições é compartilhado entre todos
+    trustProxy: process.env.NODE_ENV === 'production' ? Number(process.env.TRUST_PROXY_HOPS || 1) : false,
+    // o log de requisição não leva corpo nem cabeçalhos; tokens de link na URL são ocultados
+    logger: { serializers: { req: (r: any) => ({ method: r.method, url: limparUrl(r.url) }) } },
+  });
 
 async function bootstrap() {
   try {
@@ -35,10 +41,13 @@ async function bootstrap() {
     // Register plugins
     await server.register(fastifyCors, {
       origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], // o padrão do plugin não inclui PUT/PATCH/DELETE
     });
     await server.register(fastifyHelmet);
     await server.register(fastifyJwt, {
       secret: jwtSecret(),
+      // o token de renovação (7 dias) nunca vale como acesso em jwtVerify()
+      trusted: (_req: any, token: any) => token.typ !== 'refresh',
     });
     await server.register(fastifyRateLimit, {
       max: 100,

@@ -1,5 +1,13 @@
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
+/** Erro da API: `message` é a mensagem de negócio devolvida pelo backend (sempre segura de mostrar). */
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 export const apiRequest = async <T>(
   endpoint: string,
   options: RequestInit = {},
@@ -26,7 +34,8 @@ export const apiRequest = async <T>(
   });
 
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+    const body = await response.json().catch(() => null);
+    throw new ApiError(body?.error || `Falha na requisição (${response.status}).`, response.status);
   }
 
   return response.json();

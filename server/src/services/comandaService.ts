@@ -35,13 +35,13 @@ export interface Comanda {
 
 // Só o que o cliente PODE informar. Preço, total e comissão são calculados no banco a partir do catálogo.
 export const novaComandaSchema = z.object({
-  profissionalId: z.string().uuid(),
-  clienteId: z.string().uuid().nullish(),
-  agendamentoId: z.string().uuid().nullish(),
+  profissionalId: z.guid(),
+  clienteId: z.guid().nullish(),
+  agendamentoId: z.guid().nullish(),
   formaPagamento: z.enum(['dinheiro', 'pix', 'cartao_credito', 'cartao_debito']),
   desconto: z.number().min(0).max(1_000_000).nullish(),
   itens: z
-    .array(z.object({ tipo: z.enum(['servico', 'produto']), itemId: z.string().uuid(), quantidade: z.number().int().min(1).max(100) }))
+    .array(z.object({ tipo: z.enum(['servico', 'produto']), itemId: z.guid(), quantidade: z.number().int().min(1).max(100) }))
     .min(1)
     .max(50),
 });

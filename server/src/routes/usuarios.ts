@@ -45,7 +45,12 @@ const usuariosRoutes = async (fastify: any, opts: any) => {
       });
 
       if (papelPermitido === 'profissional') {
-        await ProfissionalService.create({ tenantId: request.tenantId, usuarioId: usuario.id, nome: usuario.nome, especialidade: [], ativo: true });
+        try {
+          await ProfissionalService.create({ tenantId: request.tenantId, usuarioId: usuario.id, nome: usuario.nome, especialidade: [], ativo: true });
+        } catch (error) {
+          await UsuarioService.desfazerCriacao(request.tenantId, usuario.id);
+          throw error;
+        }
       }
 
       const { senhaHash, ...usuarioSemSenha } = usuario;
@@ -61,6 +66,9 @@ const usuariosRoutes = async (fastify: any, opts: any) => {
         return reply.status(403).send({ error: 'Somente o administrador da barbearia pode editar acessos.' });
       }
       const { nome, papel, ativo } = request.body;
+      if (papel !== undefined && !['profissional', 'recepcao'].includes(papel)) {
+        return reply.status(400).send({ error: 'Papel inválido.' });
+      }
       const atualizado = await UsuarioService.update(request.tenantId, request.params.id, { nome, papel, ativo });
       if (!atualizado) {
         return reply.status(404).send({ error: 'Usuário não encontrado' });

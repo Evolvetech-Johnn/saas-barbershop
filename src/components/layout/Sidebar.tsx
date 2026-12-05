@@ -20,6 +20,7 @@ import {
   Search,
   Megaphone,
   CreditCard,
+  Wallet,
 } from 'lucide-react';
 
 // Rotas que a API só libera para o dono (papel admin). Espelha server/src/routes.
@@ -27,6 +28,9 @@ const SOMENTE_ADMIN = new Set([
   '/app/dashboard', '/app/equipe', '/app/servicos', '/app/marketing',
   '/app/relatorios', '/app/assinatura', '/app/configuracoes',
 ]);
+
+// Dono e recepção; barbeiro não vê.
+const SOMENTE_BALCAO = new Set(['/app/caixa']);
 
 const menuGroups = [
   {
@@ -40,6 +44,7 @@ const menuGroups = [
   {
     label: 'Gestão',
     items: [
+      { path: '/app/caixa', label: 'Caixa', icon: Wallet },
       { path: '/app/financeiro', label: 'Financeiro', icon: DollarSign },
       { path: '/app/equipe', label: 'Equipe', icon: Scissors },
       { path: '/app/servicos', label: 'Serviços', icon: PenTool },
@@ -118,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin py-2">
         {menuGroups
-          .map((g) => ({ ...g, items: g.items.filter((i) => ehAdmin || !SOMENTE_ADMIN.has(i.path)) }))
+          .map((g) => ({ ...g, items: g.items.filter((i) => (ehAdmin || !SOMENTE_ADMIN.has(i.path)) && (usuario?.papel !== 'profissional' || !SOMENTE_BALCAO.has(i.path))) }))
           .filter((g) => g.items.length > 0)
           .map((group, idx) => (
           <div key={idx} className="mb-4">

@@ -15,6 +15,11 @@ async function seedDatabase() {
     console.log('🗑️ Limpando dados existentes (apenas dev)...\n');
     // Ordem importa: tabela filha (com a FK) sempre antes da tabela pai referenciada.
     for (const table of [
+      'notificacoes_optout',
+      'notificacoes',
+      'caixa_movimentos',
+      'caixas',
+      'movimentacoes_estoque',
       'comanda_itens',
       'comissoes',
       'comandas',
@@ -32,7 +37,7 @@ async function seedDatabase() {
       'assinaturas',
       'tenants',
     ]) {
-      const { error } = await supabase.from(table).delete().neq('id', '00000000-0000-0000-0000-000000000000');
+      const { error } = await supabase.from(table).delete().neq(table === 'notificacoes_optout' ? 'tenant_id' : 'id', '00000000-0000-0000-0000-000000000000');
       if (error) throw new Error(`Falha ao limpar "${table}": ${error.message}`);
     }
   }
@@ -93,11 +98,25 @@ async function seedDatabase() {
   if (tenantDemoErr) throw tenantDemoErr;
   console.log(`✅ Tenant Demo criado (${tenantDemo.id})\n`);
 
+  console.log('3️⃣b Criando acessos da Barbearia Classic (dono e barbeiro)...');
+  // Só para dev/demo: senha fraca de propósito. Nunca usar em produção.
+  const senhaDemoHash = await bcrypt.hash('demo1234', 12);
+  const { data: usuariosDemo, error: usuariosDemoErr } = await supabase
+    .from('usuarios')
+    .insert([
+      { tenant_id: tenantDemo.id, email: 'dono@classic.dev', senha_hash: senhaDemoHash, nome: 'Dono da Classic', papel: 'admin', ativo: true },
+      { tenant_id: tenantDemo.id, email: 'carlos@classic.dev', senha_hash: senhaDemoHash, nome: 'Carlos', papel: 'profissional', ativo: true },
+    ])
+    .select();
+  if (usuariosDemoErr) throw usuariosDemoErr;
+  const usuarioCarlos = usuariosDemo.find((u: any) => u.papel === 'profissional');
+  console.log('   ✅ dono@classic.dev (admin) e carlos@classic.dev (barbeiro) — senha: demo1234\n');
+
   console.log('4️⃣ Criando Profissionais Demo...');
   const { data: profissionais, error: profissionaisErr } = await supabase
     .from('profissionais')
     .insert([
-      { tenant_id: tenantDemo.id, nome: 'Carlos', especialidade: ['Corte', 'Barba'], cor: '#d4af37', ativo: true },
+      { tenant_id: tenantDemo.id, usuario_id: usuarioCarlos.id, nome: 'Carlos', especialidade: ['Corte', 'Barba'], cor: '#d4af37', ativo: true },
       { tenant_id: tenantDemo.id, nome: 'Ana', especialidade: ['Corte', 'Coloração'], cor: '#f59e0b', ativo: true },
     ])
     .select();

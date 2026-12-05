@@ -1,4 +1,5 @@
 import React from 'react';
+import { PrimeirosPassos } from '@/components/dashboard/PrimeirosPassos';
 import { useTenant } from '@/context/TenantContext';
 import { ProximosAgendamentos } from '@/components/dashboard/ProximosAgendamentos';
 import { useDashboard } from '@/hooks/useDashboard';
@@ -52,6 +53,8 @@ export const DashboardPage: React.FC = () => {
         title={`Olá, ${tenant?.nome ?? 'Barbearia'}!`} 
         description="Aqui está o resumo da sua operação hoje." 
       />
+
+      <PrimeirosPassos />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat

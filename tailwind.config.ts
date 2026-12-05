@@ -17,7 +17,19 @@ export default {
         },
         foreground: '#F8FAFC',
         'muted-foreground': '#94A3B8',
-        border: '#4338CA',
+        border: {
+          DEFAULT: '#4338CA',
+          subtle: 'var(--border-subtle)',
+          strong: 'var(--border-strong)',
+        },
+        // escalas neutras usadas nas telas (sem elas as classes não geram CSS)
+        base: {
+          600: '#4a4a4a', 700: '#333333', 750: '#2b2b2b', 800: '#242424',
+          900: '#1a1a1a', 950: '#111111',
+        },
+        support: {
+          100: '#f5f5f5', 200: '#e5e5e5', 300: '#c4c4c4', 400: '#9a9a9a', 600: '#6b6b6b',
+        },
         destructive: '#EF4444',
         
         // Preserving non-related tokens

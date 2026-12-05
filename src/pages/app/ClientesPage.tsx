@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useTenant } from '@/context/TenantContext';
+import { clienteService } from '@/services/clienteService';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { formatarDia, passouDoCiclo, ResumoCliente } from '@/utils/retorno';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ClienteCard } from '@/components/clientes/ClienteCard';
@@ -15,7 +19,21 @@ export const ClientesPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [clienteSelecionado, setClienteSelecionado] = useState<Cliente | null>(null);
 
-  const clientesFiltrados = clientes.filter((cliente) =>
+  const confirmar = useConfirm();
+  const { tenant } = useTenant();
+  const [resumo, setResumo] = useState<Record<string, ResumoCliente> | null>(null); // null = sem acesso ou indisponível
+  const [soSumidos, setSoSumidos] = useState(false);
+
+  useEffect(() => {
+    if (!tenant) return;
+    clienteService
+      .getResumo(tenant.id)
+      .then((lista) => setResumo(Object.fromEntries(lista.map((r) => [r.clienteId, r]))))
+      .catch(() => setResumo(null));
+  }, [tenant]);
+
+  const sumidos = clientes.filter((c) => passouDoCiclo(resumo?.[c.id]));
+  const clientesFiltrados = (soSumidos ? sumidos : clientes).filter((cliente) =>
     cliente.nome.toLowerCase().includes(busca.toLowerCase()) ||
     (cliente.telefone && cliente.telefone.includes(busca))
   );
@@ -38,8 +56,8 @@ export const ClientesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Tem certeza que deseja arquivar este cliente?')) {
+  const handleDelete = async (id: string) => {
+    if (await confirmar({ titulo: 'Arquivar cliente?', descricao: 'Ele sai da lista, mas o histórico é mantido.', confirmar: 'Arquivar', destrutivo: true })) {
       excluirCliente(id);
     }
   };
@@ -68,6 +86,13 @@ export const ClientesPage: React.FC = () => {
         />
       </div>
 
+      {resumo && (
+      <div className="flex gap-2" role="group" aria-label="Filtrar clientes">
+        <Button size="sm" variant={soSumidos ? 'ghost' : 'secondary'} aria-pressed={!soSumidos} onClick={() => setSoSumidos(false)}>Todos</Button>
+        <Button size="sm" variant={soSumidos ? 'secondary' : 'ghost'} aria-pressed={soSumidos} onClick={() => setSoSumidos(true)}>Para chamar de volta ({sumidos.length})</Button>
+      </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {clientesFiltrados.map((cliente) => (
           <ClienteCard
@@ -75,9 +100,11 @@ export const ClientesPage: React.FC = () => {
             nome={cliente.nome}
             telefone={cliente.telefone}
             email={cliente.email}
-            totalAtendimentos={12} // mock for now, ideally would be derived
-            ultimoAtendimento={'25/06/2026'} // mock for now, ideally derived
-            aniversario={cliente.dataNascimento ? new Date(cliente.dataNascimento).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'}) : undefined}
+            totalAtendimentos={resumo ? resumo[cliente.id]?.atendimentos ?? 0 : null}
+            ultimoAtendimento={!resumo ? '—' : resumo[cliente.id] ? formatarDia(resumo[cliente.id].ultimo) : 'Nunca'}
+            cicloDias={resumo?.[cliente.id]?.cicloDias}
+            chamarDeVolta={passouDoCiclo(resumo?.[cliente.id])}
+            aniversario={cliente.dataNascimento ? formatarDia(String(cliente.dataNascimento).slice(0, 10)).slice(0, 5) : undefined}
             onEdit={() => handleOpenEdit(cliente)}
             onDelete={() => handleDelete((cliente as any)._id || cliente.id)}
           />
@@ -86,10 +113,10 @@ export const ClientesPage: React.FC = () => {
           <div className="col-span-full">
             <EmptyState 
               icon={Users}
-              title={busca ? "Nenhum cliente encontrado" : "Sua carteira de clientes está vazia"}
-              description={busca ? "Tente buscar por outro termo." : "Cadastre seu primeiro cliente para começar."}
-              actionLabel={busca ? undefined : "Novo Cliente"}
-              onAction={busca ? undefined : handleOpenNew}
+              title={busca || soSumidos ? "Nenhum cliente encontrado" : "Sua carteira de clientes está vazia"}
+              description={soSumidos ? "Ninguém passou da hora de voltar." : busca ? "Tente buscar por outro termo." : "Cadastre seu primeiro cliente para começar."}
+              actionLabel={busca || soSumidos ? undefined : "Novo Cliente"}
+              onAction={busca || soSumidos ? undefined : handleOpenNew}
             />
           </div>
         )}

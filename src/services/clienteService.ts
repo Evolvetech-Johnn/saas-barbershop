@@ -1,5 +1,6 @@
 import { Cliente } from '@/types/cliente';
 import { apiRequest } from '@/config/api';
+import type { ResumoCliente } from '@/utils/retorno';
 
 export const clienteService = {
   getAll: async (tenantId: string): Promise<Cliente[]> => {
@@ -7,6 +8,8 @@ export const clienteService = {
       method: 'GET',
     }, tenantId);
   },
+
+  getResumo: (tenantId: string) => apiRequest<ResumoCliente[]>('/clientes/resumo', { method: 'GET' }, tenantId),
 
   getById: async (tenantId: string, id: string): Promise<Cliente> => {
     return apiRequest<Cliente>(`/clientes/${id}`, {

@@ -41,7 +41,7 @@ export const useEstoque = () => {
       return true;
     } catch (error) {
       console.error(error);
-      addToast('Erro ao cadastrar produto', 'error');
+      addToast((error as Error).message || 'Erro ao cadastrar produto', 'error');
       return false;
     }
   };

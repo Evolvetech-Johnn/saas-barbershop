@@ -15,8 +15,11 @@ const papelLabel: Record<string, string> = {
   cliente: 'Cliente',
 };
 
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+
 export const AcessosEquipe: React.FC = () => {
   const { usuarios, loading, criarUsuario, alternarAtivo, removerUsuario } = useUsuarios();
+  const confirmar = useConfirm();
   const { usuario: usuarioLogado } = useAuth();
   const { addToast } = useToast();
 
@@ -46,8 +49,8 @@ export const AcessosEquipe: React.FC = () => {
     }
   };
 
-  const handleRemover = (id: string) => {
-    if (window.confirm('Remover este acesso? A pessoa não vai mais conseguir logar.')) {
+  const handleRemover = async (id: string) => {
+    if (await confirmar({ titulo: 'Remover acesso?', descricao: 'A pessoa não vai mais conseguir entrar.', confirmar: 'Remover', destrutivo: true })) {
       removerUsuario(id);
     }
   };

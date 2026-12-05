@@ -7,6 +7,7 @@ interface TenantContextType {
   tenant: Tenant | null;
   setTenant: (tenant: Tenant) => void;
   availableTenants: Tenant[];
+  carregado: boolean;
   switchTenant: (slug: string) => void;
   updateTenant: (data: Partial<Tenant>) => Promise<void>;
 }
@@ -17,6 +18,8 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [availableTenants, setAvailableTenants] = useState<Tenant[]>([]);
 
+  const [carregado, setCarregado] = useState(false);
+
   useEffect(() => {
     const fetchTenants = async () => {
       const tenants = await tenantService.getAllTenants();
@@ -25,7 +28,10 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         setTenant(tenants[0]);
       }
     };
-    fetchTenants();
+    // `carregado` só em caso de sucesso: API fora do ar não pode virar "página não encontrada"
+    fetchTenants()
+      .then(() => setCarregado(true))
+      .catch((e) => console.error(e));
   }, []);
 
 
@@ -56,7 +62,7 @@ export const TenantProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   };
 
   return (
-    <TenantContext.Provider value={{ tenant, setTenant, availableTenants, switchTenant, updateTenant }}>
+    <TenantContext.Provider value={{ tenant, setTenant, availableTenants, carregado, switchTenant, updateTenant }}>
       {children}
     </TenantContext.Provider>
   );

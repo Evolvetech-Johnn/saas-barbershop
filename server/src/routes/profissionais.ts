@@ -36,7 +36,7 @@ const profissionaisRoutes = async (fastify: any, opts: any) => {
 
   fastify.post('/profissionais', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
-      const newProfissional = await ProfissionalService.create({ ...request.body, tenantId: request.tenantId });
+      const newProfissional = await ProfissionalService.create({ ...request.body, usuarioId: undefined, tenantId: request.tenantId });
       return reply.status(201).send(newProfissional);
     } catch (error: any) {
       return sendError(reply, error);
@@ -45,7 +45,7 @@ const profissionaisRoutes = async (fastify: any, opts: any) => {
 
   fastify.put('/profissionais/:id', { preHandler: requireAdmin }, async (request: any, reply: any) => {
     try {
-      const updated = await ProfissionalService.update(request.tenantId, request.params.id, request.body);
+      const updated = await ProfissionalService.update(request.tenantId, request.params.id, { ...request.body, usuarioId: undefined });
       if (!updated) {
         return reply.status(404).send({ error: 'Profissional not found' });
       }
