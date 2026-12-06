@@ -21,6 +21,7 @@ const FORMAS: Record<string, string> = {
   pix: 'PIX',
   cartao_credito: 'Cartão de Crédito',
   cartao_debito: 'Cartão de Débito',
+  misto: 'Dividido',
 };
 
 // Comanda fechada é somente leitura. A correção é o estorno (devolve estoque e anula a comissão).
@@ -61,7 +62,17 @@ export const ComandaDetalheModal: React.FC<Props> = ({ isOpen, onClose, comanda,
           </div>
           <div>
             <p className="text-text-muted">Pagamento</p>
-            <Badge variant="default">{FORMAS[comanda.formaPagamento] || comanda.formaPagamento}</Badge>
+            {comanda.pagamentos && comanda.pagamentos.length > 1 ? (
+              <ul className="space-y-1">
+                {comanda.pagamentos.map((p, i) => (
+                  <li key={i} className="text-text-primary font-medium">
+                    {FORMAS[p.forma] || p.forma}: {formatCurrency((p.valorCentavos || 0) / 100)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Badge variant="default">{FORMAS[comanda.formaPagamento] || comanda.formaPagamento}</Badge>
+            )}
           </div>
           <div>
             <p className="text-text-muted">Cliente</p>

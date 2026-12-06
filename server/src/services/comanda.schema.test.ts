@@ -16,6 +16,15 @@ describe('novaComandaSchema', () => {
     expect(() => novaComandaSchema.parse({ ...base, itens: [{ tipo: 'produto', itemId: uuid, quantidade: 0 }] })).toThrow();
     expect(() => novaComandaSchema.parse({ ...base, desconto: -5 })).toThrow();
   });
+  it('aceita pagamento dividido, mas exige alguma forma de pagamento e limita a 4 meios', () => {
+    const { formaPagamento: _f, ...semForma } = base;
+    expect(() => novaComandaSchema.parse(semForma)).toThrow();
+    const ok: any = novaComandaSchema.parse({ ...semForma, pagamentos: [{ forma: 'pix', valorCentavos: 3000 }, { forma: 'dinheiro' }] });
+    expect(ok.pagamentos).toHaveLength(2);
+    expect(() => novaComandaSchema.parse({ ...semForma, pagamentos: [{ forma: 'fiado' }] })).toThrow();
+    expect(() => novaComandaSchema.parse({ ...semForma, pagamentos: [{ forma: 'pix', valorCentavos: 10.5 }] })).toThrow();
+    expect(() => novaComandaSchema.parse({ ...semForma, pagamentos: Array(5).fill({ forma: 'pix' }) })).toThrow();
+  });
   it('estorno exige motivo', () => {
     expect(() => estornoSchema.parse({ motivo: ' ' })).toThrow();
     expect(estornoSchema.parse({ motivo: 'Cobrança em duplicidade' }).motivo).toBe('Cobrança em duplicidade');

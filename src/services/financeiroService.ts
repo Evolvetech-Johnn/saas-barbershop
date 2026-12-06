@@ -23,8 +23,14 @@ export const financeiroService = {
     };
 
     comandasFiltradas.forEach((c) => {
-      if (formasPagamento[c.formaPagamento] !== undefined) {
-        formasPagamento[c.formaPagamento] += c.total;
+      // Pagamento dividido: soma cada meio pelo seu valor (centavos). Comanda sem lista usa a forma única.
+      const pagos = (c.pagamentos || []).filter((p) => p.valorCentavos);
+      if (pagos.length > 0) {
+        pagos.forEach((p) => {
+          if (formasPagamento[p.forma] !== undefined) formasPagamento[p.forma] += (p.valorCentavos as number) / 100;
+        });
+      } else if (formasPagamento[c.formaPagamento as FormaPagamento] !== undefined) {
+        formasPagamento[c.formaPagamento as FormaPagamento] += c.total;
       }
     });
 

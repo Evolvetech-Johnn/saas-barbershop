@@ -24,11 +24,11 @@ async function cria(slug: string): Promise<Cenario> {
   return { tenant, user: u.id, prof: p.id, cliente: c.id, servico: s.id, produto: pr.id };
 }
 
-type Opts = Partial<{ prof: string; cliente: string | null; agend: string | null; forma: string; desc: number; max: number; itens: any[] }>;
+type Opts = Partial<{ prof: string; cliente: string | null; agend: string | null; forma: string; pags: any[]; desc: number; max: number; itens: any[] }>;
 const fechar = (t: Cenario, o: Opts = {}) =>
-  db.query('select fechar_comanda($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) as id', [
+  db.query('select fechar_comanda($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9::jsonb) as id', [
     t.tenant, t.user, o.prof ?? t.prof, o.cliente === undefined ? null : o.cliente, o.agend ?? null,
-    o.forma ?? 'pix', o.desc ?? 0, o.max ?? 100,
+    JSON.stringify(o.pags ?? [{ forma: o.forma ?? 'pix' }]), o.desc ?? 0, o.max ?? 100,
     JSON.stringify(o.itens ?? [{ tipo: 'servico', itemId: t.servico, quantidade: 1 }]),
   ]);
 const idDe = (r: any) => r.rows[0].id as string;
@@ -161,6 +161,52 @@ describe('estornar_comanda', () => {
   });
 });
 
+describe('pagamentos divididos e centavos', () => {
+  const pags = (id: string) => q(db, 'select forma, valor_centavos from comanda_pagamentos where comanda_id=$1 order by valor_centavos', [id]);
+  it('um meio só grava o total cheio em centavos e na comanda', async () => {
+    const id = idDe(await fechar(A, { forma: 'dinheiro' }));
+    expect((await pags(id)).map((x: any) => [x.forma, Number(x.valor_centavos)])).toEqual([['dinheiro', 5000]]);
+    const [c] = await q(db, 'select forma_pagamento, total_centavos, desconto_centavos from comandas where id=$1', [id]);
+    expect([c.forma_pagamento, Number(c.total_centavos), Number(c.desconto_centavos)]).toEqual(['dinheiro', 5000, 0]);
+  });
+  it('divide em dois meios: o item sem valor recebe o restante; comanda vira "misto"', async () => {
+    const id = idDe(await fechar(A, { pags: [{ forma: 'pix', valorCentavos: 3000 }, { forma: 'dinheiro' }] }));
+    const r = (await pags(id)).map((x: any) => [x.forma, Number(x.valor_centavos)]);
+    expect(r).toEqual([['dinheiro', 2000], ['pix', 3000]]);
+    const [c] = await q(db, 'select forma_pagamento from comandas where id=$1', [id]);
+    expect(c.forma_pagamento).toBe('misto');
+  });
+  it('sem item "sem valor", a soma tem que fechar o total exato', async () => {
+    const id = idDe(await fechar(A, { pags: [{ forma: 'pix', valorCentavos: 2000 }, { forma: 'dinheiro', valorCentavos: 3000 }] }));
+    expect((await pags(id)).length).toBe(2);
+    await expect(fechar(A, { pags: [{ forma: 'pix', valorCentavos: 2000 }, { forma: 'dinheiro', valorCentavos: 2999 }] })).rejects.toThrow(/somam 4999 centavos/);
+  });
+  it('recusa valor acima do total, dois itens sem valor, forma inválida e lista vazia', async () => {
+    await expect(fechar(A, { pags: [{ forma: 'pix', valorCentavos: 5000 }, { forma: 'dinheiro' }] })).rejects.toThrow(/passam do total/);
+    await expect(fechar(A, { pags: [{ forma: 'pix' }, { forma: 'dinheiro' }] })).rejects.toThrow(/Só um pagamento/);
+    await expect(fechar(A, { pags: [{ forma: 'fiado' }] })).rejects.toThrow(/Forma de pagamento inválida/);
+    await expect(fechar(A, { pags: [] })).rejects.toThrow(/Informe a forma de pagamento/);
+    await expect(fechar(A, { pags: [{ forma: 'pix', valorCentavos: -5 }, { forma: 'dinheiro' }] })).rejects.toThrow(/Valor de pagamento inválido/);
+  });
+  it('falha atômica: pagamento recusado não deixa comanda nem baixa de estoque', async () => {
+    const antes = Number((await q(db, 'select count(*) n from comandas where tenant_id=$1', [A.tenant]))[0].n);
+    const est = await estoque(A);
+    await expect(fechar(A, { itens: [{ tipo: 'produto', itemId: A.produto, quantidade: 1 }], pags: [{ forma: 'pix', valorCentavos: 1 }] })).rejects.toThrow(/somam/);
+    expect(Number((await q(db, 'select count(*) n from comandas where tenant_id=$1', [A.tenant]))[0].n)).toBe(antes);
+    expect(await estoque(A)).toBe(est);
+  });
+  it('pagamento é insert-only', async () => {
+    const id = idDe(await fechar(A));
+    await expect(db.query('update comanda_pagamentos set valor_centavos=1 where comanda_id=$1', [id])).rejects.toThrow(/insert-only/);
+    await expect(db.query('delete from comanda_pagamentos where comanda_id=$1', [id])).rejects.toThrow(/não pode ser apagado/);
+  });
+  it('comanda de outro tenant não aparece em pagamentos do tenant A', async () => {
+    const idB = idDe(await fechar(B));
+    const r = await q(db, 'select 1 from comanda_pagamentos where comanda_id=$1 and tenant_id=$2', [idB, A.tenant]);
+    expect(r).toEqual([]);
+  });
+});
+
 describe('imutabilidade (vale até para a service_role)', () => {
   let comanda: string;
   beforeAll(async () => {
@@ -179,6 +225,10 @@ describe('imutabilidade (vale até para a service_role)', () => {
     await db.query(`update comissoes set status='paga' where comanda_id=$1`, [comanda]);
     await expect(db.query(`update comissoes set status='pendente' where comanda_id=$1`, [comanda])).rejects.toThrow(/não pode voltar/);
   });
+  it('dinheiro não se apaga (comanda, itens, comissão)', async () => {
+    await expect(db.query('delete from comissoes where comanda_id=$1', [comanda])).rejects.toThrow(/não pode ser apagado/);
+    await expect(db.query('delete from comanda_itens where comanda_id=$1', [comanda])).rejects.toThrow(/não pode ser apagado/);
+    await expect(db.query('delete from comandas where id=$1', [comanda])).rejects.toThrow(/não pode ser apagado/);  });
   it('comissão de estorno não pode ser positiva e não duplica por comanda', async () => {
     await expect(
       db.query(`insert into comissoes (tenant_id,comanda_id,profissional_id,valor,percentual,tipo) values ($1,$2,$3,5,10,'estorno')`, [A.tenant, comanda, A.prof])

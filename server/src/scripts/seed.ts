@@ -17,12 +17,8 @@ async function seedDatabase() {
     for (const table of [
       'notificacoes_optout',
       'notificacoes',
-      'caixa_movimentos',
-      'caixas',
+      // Financeiro (caixas, comandas, comissões) é insert-only (migration 0004): o seed não apaga.
       'movimentacoes_estoque',
-      'comanda_itens',
-      'comissoes',
-      'comandas',
       'agendamentos',
       'assinaturas_fidelidade',
       'clientes',
@@ -38,7 +34,13 @@ async function seedDatabase() {
       'tenants',
     ]) {
       const { error } = await supabase.from(table).delete().neq(table === 'notificacoes_optout' ? 'tenant_id' : 'id', '00000000-0000-0000-0000-000000000000');
-      if (error) throw new Error(`Falha ao limpar "${table}": ${error.message}`);
+      if (error) {
+        // Sem cascade nos FKs: tenant/cliente/profissional com comanda ou caixa não podem ser apagados.
+        const dica = /foreign key|apagado/.test(error.message)
+          ? ' Se já existe financeiro (comandas/caixa), o seed não o apaga (insert-only). Recrie o banco de dev para um reset completo.'
+          : '';
+        throw new Error(`Falha ao limpar "${table}": ${error.message}${dica}`);
+      }
     }
   }
 

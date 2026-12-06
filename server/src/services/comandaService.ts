@@ -6,6 +6,7 @@ import { rpcError } from '../lib/rpc';
 import { descontoMaxPct } from '../lib/scope';
 
 export type FormaPagamento = 'dinheiro' | 'pix' | 'cartao_credito' | 'cartao_debito';
+const formaEnum = z.enum(['dinheiro', 'pix', 'cartao_credito', 'cartao_debito']);
 
 export interface ItemComanda {
   tipo: 'servico' | 'produto';
@@ -22,7 +23,8 @@ export interface Comanda {
   clienteId?: string;
   profissionalId: string;
   itens: ItemComanda[];
-  formaPagamento: FormaPagamento;
+  formaPagamento: FormaPagamento | 'misto';
+  totalCentavos: number;
   desconto: number;
   total: number;
   dataHora: string;
@@ -38,24 +40,31 @@ export const novaComandaSchema = z.object({
   profissionalId: z.guid(),
   clienteId: z.guid().nullish(),
   agendamentoId: z.guid().nullish(),
-  formaPagamento: z.enum(['dinheiro', 'pix', 'cartao_credito', 'cartao_debito']),
+  // Um meio só (valor cheio) ou dividido. Em `pagamentos`, no máximo um item sem valor: ele recebe o restante.
+  formaPagamento: formaEnum.nullish(),
+  pagamentos: z
+    .array(z.object({ forma: formaEnum, valorCentavos: z.number().int().min(1).max(100_000_000).nullish() }))
+    .min(1)
+    .max(4)
+    .nullish(),
   desconto: z.number().min(0).max(1_000_000).nullish(),
   itens: z
     .array(z.object({ tipo: z.enum(['servico', 'produto']), itemId: z.guid(), quantidade: z.number().int().min(1).max(100) }))
     .min(1)
     .max(50),
-});
+}).refine((v) => !!v.formaPagamento || !!v.pagamentos, { message: 'Informe a forma de pagamento.', path: ['formaPagamento'] });
 export type NovaComanda = z.infer<typeof novaComandaSchema>;
 
 export const estornoSchema = z.object({ motivo: z.string().trim().min(3).max(300) });
 
-const SELECT_COM_RELACOES = '*, itens:comanda_itens(*), cliente:clientes(nome,telefone), profissional:profissionais(nome)';
+const SELECT_COM_RELACOES = '*, itens:comanda_itens(*), pagamentos:comanda_pagamentos(forma,valor_centavos), cliente:clientes(nome,telefone), profissional:profissionais(nome)';
 
 function mapRow(row: any) {
   const base = rowToCamel<Comanda>(row);
   return {
     ...base,
     itens: (row.itens || []).map(rowToCamel),
+    pagamentos: (row.pagamentos || []).map(rowToCamel),
     cliente: row.cliente ? rowToCamel(row.cliente) : null,
     profissional: row.profissional ? rowToCamel(row.profissional) : null,
   };
@@ -88,13 +97,17 @@ export class ComandaService {
     if (escopoProfissionalId && entrada.profissionalId !== escopoProfissionalId) {
       throw new AppError('Você só pode lançar comandas em seu próprio nome.', 403);
     }
+    const pagamentos = (entrada.pagamentos ?? [{ forma: entrada.formaPagamento! }]).map((p) => ({
+      forma: p.forma,
+      ...(p.valorCentavos ? { valorCentavos: p.valorCentavos } : {}),
+    }));
     const { data, error } = await supabase.rpc('fechar_comanda', {
       p_tenant: tenantId,
       p_usuario: usuarioId,
       p_profissional: entrada.profissionalId,
       p_cliente: entrada.clienteId ?? null,
       p_agendamento: entrada.agendamentoId ?? null,
-      p_forma: entrada.formaPagamento,
+      p_pagamentos: pagamentos,
       p_desconto: entrada.desconto ?? 0,
       p_desconto_max_pct: descontoMaxPct(papel),
       p_itens: entrada.itens,

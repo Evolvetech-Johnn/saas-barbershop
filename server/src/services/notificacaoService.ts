@@ -26,4 +26,11 @@ export class NotificacaoService {
     }
     return resumo;
   }
+
+  /** Retenção: apaga notificações encerradas de agendamentos antigos (ver migration 0006). Devolve quantas. */
+  static async purgar(dias = 90) {
+    const { data, error } = await supabase.rpc('purgar_notificacoes', { p_dias: dias });
+    if (error) throw new Error(error.message);
+    return (data as number) ?? 0;
+  }
 }

@@ -8,7 +8,15 @@ const notificacoesRoutes = async (fastify: any, opts: any) => {
   fastify.post('/notificacoes/processar', { preHandler: requireCronSecret }, async (_request: any, reply: any) => {
     try {
       if (!emailConfigurado()) return reply.status(503).send({ error: 'Envio de e-mail não configurado. Nada foi enviado.' });
-      return reply.send(await NotificacaoService.processar());
+      const resumo = await NotificacaoService.processar();
+      // Falha na purga não pode derrubar o envio: loga e segue (a próxima rodada tenta de novo).
+      let purgadas = 0;
+      try {
+        purgadas = await NotificacaoService.purgar();
+      } catch (e: any) {
+        fastify.log.warn({ err: e?.message }, 'purga de notificações falhou');
+      }
+      return reply.send({ ...resumo, purgadas });
     } catch (error: any) {
       return sendError(reply, error);
     }

@@ -3,7 +3,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { Comanda, FormaPagamento, ItemComanda } from '@/types/comanda';
+import { Comanda, FormaPagamento, ItemComanda, PagamentoComanda } from '@/types/comanda';
 import { formatCurrency } from '@/utils/formatters';
 import { useClientes } from '@/hooks/useClientes';
 import { useProfissionais } from '@/hooks/useProfissionais';
@@ -36,6 +36,9 @@ export const ComandaModal: React.FC<ComandaModalProps> = ({
   const [clienteId, setClienteId] = useState<string>('');
   const [profissionalId, setProfissionalId] = useState<string>('');
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('pix');
+  const [dividir, setDividir] = useState(false);
+  const [formaParcial, setFormaParcial] = useState<FormaPagamento>('dinheiro');
+  const [valorParcial, setValorParcial] = useState<string>('');
   const [desconto, setDesconto] = useState<string>('');
   const [itens, setItens] = useState<ItemComanda[]>([]);
   const [novoItemTipo, setNovoItemTipo] = useState<'servico' | 'produto'>('servico');
@@ -50,7 +53,7 @@ export const ComandaModal: React.FC<ComandaModalProps> = ({
     if (comanda) {
       setClienteId(comanda.clienteId || '');
       setProfissionalId(comanda.profissionalId);
-      setFormaPagamento(comanda.formaPagamento);
+      setFormaPagamento(comanda.formaPagamento === 'misto' ? 'pix' : comanda.formaPagamento);
       setDesconto(comanda.desconto?.toString() || '');
       setItens(comanda.itens);
     } else {
@@ -62,6 +65,9 @@ export const ComandaModal: React.FC<ComandaModalProps> = ({
     setClienteId('');
     setProfissionalId('');
     setFormaPagamento('pix');
+    setDividir(false);
+    setFormaParcial('dinheiro');
+    setValorParcial('');
     setDesconto('');
     setItens([]);
     setNovoItemTipo('servico');
@@ -138,11 +144,31 @@ export const ComandaModal: React.FC<ComandaModalProps> = ({
       return;
     }
 
+    // Dividido: a parte informada vai na outra forma; a forma principal recebe o restante (calculado no servidor).
+    let pagamentos: PagamentoComanda[] | undefined;
+    if (dividir) {
+      const parcial = parseFloat(valorParcial.replace(',', '.'));
+      if (!(parcial > 0)) {
+        addToast('Informe o valor da parte paga na outra forma.', 'warning');
+        return;
+      }
+      if (formaParcial === formaPagamento) {
+        addToast('Escolha formas de pagamento diferentes para dividir.', 'warning');
+        return;
+      }
+      if (parcial >= calcularTotal()) {
+        addToast('A parte da outra forma precisa ser menor que o total.', 'warning');
+        return;
+      }
+      pagamentos = [{ forma: formaParcial, valorCentavos: Math.round(parcial * 100) }, { forma: formaPagamento }];
+    }
+
     onSave?.({
       clienteId: clienteId || undefined,
       profissionalId,
       itens,
       formaPagamento,
+      pagamentos,
       desconto: parseFloat(desconto) || undefined,
       total: calcularTotal(),
     });
@@ -291,7 +317,7 @@ export const ComandaModal: React.FC<ComandaModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-support-200 mb-1">
-              Forma de Pagamento *
+              {dividir ? 'Restante em *' : 'Forma de Pagamento *'}
             </label>
             <Select
               value={formaPagamento}
@@ -315,6 +341,40 @@ export const ComandaModal: React.FC<ComandaModalProps> = ({
               placeholder="0"
             />
           </div>
+        </div>
+
+        <div className="border border-base-800 rounded-lg p-3 space-y-3">
+          <button
+            type="button"
+            className="text-sm text-[var(--tenant-accent)] hover:underline"
+            onClick={() => setDividir(!dividir)}
+          >
+            {dividir ? 'Pagar tudo numa forma só' : 'Dividir o pagamento em duas formas'}
+          </button>
+          {dividir && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-support-200 mb-1">Uma parte em</label>
+                <Select value={formaParcial} onChange={(e) => setFormaParcial(e.target.value as FormaPagamento)}>
+                  <option value="dinheiro">Dinheiro</option>
+                  <option value="pix">PIX</option>
+                  <option value="cartao_credito">Cartão de Crédito</option>
+                  <option value="cartao_debito">Cartão de Débito</option>
+                </Select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-support-200 mb-1">Valor dessa parte (R$)</label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={valorParcial}
+                  onChange={(e) => setValorParcial(e.target.value)}
+                  placeholder="0,00"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="bg-base-800 rounded-lg p-4">

@@ -161,7 +161,7 @@ describe('caixa', () => {
     caixa = (await q(db, 'select abrir_caixa($1,$2,10000) as id', [C.tenant, C.user]))[0].id;
     await expect(db.query('select abrir_caixa($1,$2,0)', [C.tenant, C.user])).rejects.toThrow(/Já existe um caixa aberto/);
     const item = JSON.stringify([{ tipo: 'servico', itemId: C.servico, quantidade: 1 }]);
-    const fechar = (forma: string) => q(db, 'select fechar_comanda($1,$2,$3,null,null,$4,0,100,$5::jsonb) as id', [C.tenant, C.user, C.prof, forma, item]);
+    const fechar = (forma: string) => q(db, 'select fechar_comanda($1,$2,$3,null,null,$4::jsonb,0,100,$5::jsonb) as id', [C.tenant, C.user, C.prof, JSON.stringify([{ forma }]), item]);
     await fechar('dinheiro');
     const [estornada] = await fechar('dinheiro');
     await fechar('pix');
@@ -171,6 +171,17 @@ describe('caixa', () => {
     const r = await resumo(C.tenant, caixa);
     expect(r).toMatchObject({ vendasDinheiroCentavos: 10000, estornosDinheiroCentavos: 5000, esperadoCentavos: 16000 });
     expect(r.porForma).toEqual({ dinheiro: 5000, pix: 5000 });
+  });
+
+  it('pagamento dividido: só a parte em dinheiro entra no esperado do caixa', async () => {
+    const item = JSON.stringify([{ tipo: 'servico', itemId: C.servico, quantidade: 1 }]);
+    const antes = await resumo(C.tenant, caixa);
+    await q(db, 'select fechar_comanda($1,$2,$3,null,null,$4::jsonb,0,100,$5::jsonb) as id', [
+      C.tenant, C.user, C.prof, JSON.stringify([{ forma: 'pix', valorCentavos: 3000 }, { forma: 'dinheiro' }]), item]);
+    const depois = await resumo(C.tenant, caixa);
+    expect(depois.vendasDinheiroCentavos - antes.vendasDinheiroCentavos).toBe(2000);
+    expect(depois.esperadoCentavos - antes.esperadoCentavos).toBe(2000);
+    expect(depois.porForma.pix - antes.porForma.pix).toBe(3000);
   });
 
   it('não deixa sair mais dinheiro do que há', async () => {
@@ -187,9 +198,61 @@ describe('caixa', () => {
     await expect(db.query('select fechar_caixa($1,$2,15900,null)', [C.tenant, C.user])).rejects.toThrow(/Explique a diferença/);
     await db.query(`select fechar_caixa($1,$2,15900,'faltou troco')`, [C.tenant, C.user]);
     const [k] = await q(db, 'select esperado_centavos, diferenca_centavos from caixas where id=$1', [caixa]);
-    expect([Number(k.esperado_centavos), Number(k.diferenca_centavos)]).toEqual([16000, -100]);
+    expect([Number(k.esperado_centavos), Number(k.diferenca_centavos)]).toEqual([18000, -2100]);
     await expect(db.query('update caixas set contado_centavos=1 where id=$1', [caixa])).rejects.toThrow(/imutável|não pode ser alterado/);
     await expect(db.query('update caixa_movimentos set valor_centavos=1')).rejects.toThrow(/não pode ser alterado/);
+    await expect(db.query('delete from caixa_movimentos where caixa_id=$1', [caixa])).rejects.toThrow(/não pode ser apagado/);
+    await expect(db.query('delete from caixas where id=$1', [caixa])).rejects.toThrow(/não pode ser apagado/);
+  });
+});
+
+describe('purga de notificações (0006)', () => {
+  const total = async () => Number((await q(db, 'select count(*) n from notificacoes'))[0].n);
+  it('apaga só encerradas de agendamento antigo; mantém pendente, recente e futuro', async () => {
+    await db.exec('delete from notificacoes');
+    const novo = async (dias: number, status: string) => {
+      const id = await agendar(A, 300 + dias); // futuro distante => trigger enfileira
+      await db.exec(`delete from notificacoes where agendamento_id='${id}'`);
+      // move o agendamento para o passado sem acionar o trigger de fila
+      await db.exec(`alter table agendamentos disable trigger agendamento_notifica`);
+      await db.query(`update agendamentos set data_hora = now() - $1 * interval '1 day' - $3 * interval '1 hour' where id=$2`, [dias, id, hora]);
+      await db.exec(`alter table agendamentos enable trigger agendamento_notifica`);
+      await db.query(
+        `insert into notificacoes (tenant_id,agendamento_id,tipo,agendar_para,status,dedupe_key) values ($1,$2,'confirmacao',now(),$3,$4)`,
+        [A.tenant, id, status, `purga:${id}`]);
+      return id;
+    };
+    await novo(120, 'enviada');
+    await novo(120, 'falhou');
+    await novo(120, 'ignorada');
+    const pendente = await novo(120, 'pendente');
+    const recente = await novo(10, 'enviada');
+    const futuro = await agendar(A, 200);
+    await db.query(`update notificacoes set status='enviada' where agendamento_id=$1`, [futuro]);
+    const antes = await total();
+    expect(Number((await q(db, 'select purgar_notificacoes(90) n'))[0].n)).toBe(3);
+    expect(await total()).toBe(antes - 3);
+    expect((await q(db, 'select 1 from notificacoes where agendamento_id=$1', [pendente])).length).toBe(1);
+    expect((await q(db, 'select 1 from notificacoes where agendamento_id=$1', [recente])).length).toBe(1);
+    expect((await q(db, 'select 1 from notificacoes where agendamento_id=$1', [futuro])).length).toBeGreaterThan(0);
+  });
+  it('não apaga o registro de descadastro e recusa prazo menor que 30 dias', async () => {
+    await db.query(`insert into notificacoes_optout (tenant_id,email) values ($1,'x@y.com') on conflict do nothing`, [A.tenant]);
+    await q(db, 'select purgar_notificacoes(90)');
+    expect((await q(db, `select 1 from notificacoes_optout where email='x@y.com'`)).length).toBe(1);
+    await expect(db.query('select purgar_notificacoes(5)')).rejects.toThrow(/mínimo é 30 dias/);
+  });
+  it('0006 pode ser aplicada de novo (idempotente)', async () => {
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'supabase', 'migrations', '0006_purga_notificacoes.sql'), 'utf8');
+    await db.exec(sql);
+  });
+});
+
+describe('migrations', () => {
+  it('0005 pode ser aplicada de novo sobre o schema consolidado (idempotente)', async () => {
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'supabase', 'migrations', '0005_comanda_pagamentos.sql'), 'utf8');
+    await db.exec(sql);
+    await db.exec(sql);
   });
 });
 
