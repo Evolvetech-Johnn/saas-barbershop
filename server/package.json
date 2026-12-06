@@ -15,7 +15,7 @@
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
     "@fastify/jwt": "^10.2.9",
-    "@fastify/multipart": "^9.4.0",
+    "@fastify/multipart": "^10.1.9",
     "@fastify/rate-limit": "^10.3.0",
     "@supabase/supabase-js": "^2.110.8",
     "bcrypt": "^6.0.0",
